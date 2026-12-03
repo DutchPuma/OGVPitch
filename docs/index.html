@@ -210,11 +210,12 @@
       Er is geen installer: je bouwt de plugin zelf vanaf de bron. Nodig zijn macOS 11 of nieuwer,
       de Xcode Command Line Tools en CMake. JUCE hoef je niet apart te installeren.
     </p>
-    <pre class="code"><code><span class="line"><span class="cmd">xcode-select --install</span><span class="c"># alleen als je die nog niet hebt</span></span><span class="line"><span class="cmd">brew install cmake</span><span class="c"># alleen als je die nog niet hebt</span></span><span class="line leeg"></span><span class="line"><span class="cmd breed">git clone https://github.com/<wbr>DutchPuma/OGVPitch.git</span></span><span class="line"><span class="cmd">cd OGVPitch</span></span><span class="line"><span class="cmd">bash build.sh</span></span></code></pre>
+    <pre class="code"><code><span class="line"><span class="cmd">xcode-select --install</span><span class="c"> # alleen als je die nog niet hebt</span></span><span class="line"><span class="cmd">brew install cmake</span><span class="c"> # alleen als je die nog niet hebt</span></span><span class="line leeg"></span><span class="line"><span class="cmd breed">git clone https://github.com/<wbr>DutchPuma/OGVPitch.git</span></span><span class="line"><span class="cmd">cd OGVPitch</span></span><span class="line"><span class="cmd">bash build.sh</span></span></code></pre>
     <p class="lead-small">
-      Daarna staat de plugin in <code>~/Library/Audio/Plug-Ins/VST3/OGV Pitch.vst3</code>, de AU in
-      <code>~/Library/Audio/Plug-Ins/Components</code> en de losse app in <code>~/Applications</code>.
-      Zoek in FL Studio opnieuw naar plugins en zet een sterretje bij <strong>OGV Pitch</strong>.
+      Daarna staat de plugin in <code>~/Library/Audio/Plug-Ins/VST3/</code> als OGV Pitch.vst3, de AU
+      in <code>~/Library/Audio/Plug-Ins/Components/</code> als OGV Pitch.component, en de losse app in
+      <code>~/Applications/</code>. Zoek in FL Studio opnieuw naar plugins en zet een sterretje bij
+      <strong>OGV Pitch</strong>.
     </p>
     <ul class="bullets">
       <li><code>bash build.sh --release</code> — universele build voor Apple Silicon en Intel, met LTO.</li>

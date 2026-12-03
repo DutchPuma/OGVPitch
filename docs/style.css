@@ -289,7 +289,9 @@ kbd {
 @media (max-width: 560px) {
   .nav-links a:not(.ghost) { display: none; }
   .lead { font-size: 1rem; }
-  p code, li code { white-space: normal; }
+  /* Iets kleiner, zodat de langste pad-token (~/…/Components/) ook op 320 px
+     op één regel past en niet midden in een mapnaam afbreekt. */
+  p code, li code { font-size: .78em; }
 
   /* Op mobiel past een commando niet naast zijn commentaar: het commentaar
      zakt onder het commando en de lange clone-URL breekt op een nette plek. */
