@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OGV Pitch — grafische pitch-editor voor FL Studio</title>
+<meta name="description" content="OGV Pitch is een pitch-editor als VST3/AU-plugin voor FL Studio: sleep gezongen noten naar de juiste toon, met behoud van de klankkleur van de stem.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <span class="brand-dot"></span>
+      OGV&nbsp;Pitch
+    </a>
+    <nav class="nav-links">
+      <a href="#wat">Wat het doet</a>
+      <a href="#gebruiken">Gebruiken</a>
+      <a href="#bouwen">Bouwen</a>
+      <a href="https://github.com/DutchPuma/OGVPitch" class="ghost">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero wrap">
+    <div class="hero-text">
+      <p class="eyebrow">VST3 · AU · losse app &nbsp;—&nbsp; macOS 11+</p>
+      <h1>Zuivere zang,<br><span class="mint">zonder chipmunk.</span></h1>
+      <p class="lead">
+        OGV Pitch laat elke gezongen noot als een blokje zien. Sleep hem naar de juiste
+        toon en de klankkleur van de stem blijft staan — de formanten verschuiven mee.
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/DutchPuma/OGVPitch">Bekijk op GitHub</a>
+        <a class="btn" href="#bouwen">Zelf bouwen</a>
+      </div>
+      <p class="fineprint">Gratis en open source. Je bouwt hem in één commando vanaf de bron.</p>
+    </div>
+
+    <figure class="mock" aria-label="Indruk van het notenscherm van OGV Pitch">
+      <svg viewBox="0 0 720 420" role="img" aria-labelledby="mocktitle">
+        <title id="mocktitle">Het notenscherm: oranje nootblokjes op een raster, met een grijze lijn voor de gezongen toon en een mintgroene lijn voor het resultaat.</title>
+        <defs>
+          <linearGradient id="note" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffb547"/>
+            <stop offset="1" stop-color="#ff7a45"/>
+          </linearGradient>
+          <clipPath id="screen"><rect x="1" y="1" width="718" height="418" rx="14"/></clipPath>
+        </defs>
+
+        <rect x="1" y="1" width="718" height="418" rx="14" fill="#121821" stroke="#1e2733"/>
+        <g clip-path="url(#screen)">
+          <!-- bovenbalk -->
+          <rect x="1" y="1" width="718" height="46" fill="#0f141b"/>
+          <rect x="18" y="16" width="34" height="16" rx="4" fill="#1a2230" stroke="#2c3848"/>
+          <rect x="60" y="16" width="52" height="16" rx="4" fill="#1a2230" stroke="#2c3848"/>
+          <rect x="120" y="16" width="40" height="16" rx="4" fill="#3df2c4"/>
+          <circle cx="196" cy="24" r="6" fill="#ff4d5e"/>
+          <rect x="212" y="16" width="46" height="16" rx="4" fill="#1a2230" stroke="#2c3848"/>
+          <rect x="612" y="14" width="90" height="20" rx="5" fill="#3df2c4"/>
+          <text x="657" y="28" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#0b0f14" text-anchor="middle">Sleep naar FL</text>
+
+          <!-- lineaal -->
+          <rect x="1" y="47" width="718" height="26" fill="#0f141b"/>
+          <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" fill="#8695a8">
+            <text x="24" y="64">1</text><text x="124" y="64">2</text><text x="224" y="64">3</text>
+            <text x="324" y="64">4</text><text x="424" y="64">5</text><text x="524" y="64">6</text>
+            <text x="624" y="64">7</text>
+          </g>
+          <path d="M14 52 l7 9 l-7 9 z" fill="#3df2c4"/>
+
+          <!-- raster -->
+          <g stroke="#1e2733" stroke-width="1">
+            <path d="M24 73 V419 M124 73 V419 M224 73 V419 M324 73 V419 M424 73 V419 M524 73 V419 M624 73 V419"/>
+            <path d="M24 120 H719 M24 167 H719 M24 214 H719 M24 261 H719 M24 308 H719 M24 355 H719"/>
+          </g>
+          <path d="M24 214 H719" stroke="#2c3848" stroke-width="1"/>
+
+          <!-- ruwe pitch -->
+          <path d="M40 300 C56 288 70 276 86 272 C104 268 118 288 132 290 C150 292 158 250 176 244
+                   C196 238 206 262 222 258 C240 254 250 210 268 206 C288 202 296 232 312 236
+                   C330 240 338 190 356 186 C376 182 386 206 402 202 C420 198 430 250 448 254
+                   C466 258 476 160 494 156 C514 152 524 196 540 200 C558 204 566 264 584 268
+                   C602 272 612 226 630 222 C648 218 660 236 676 238"
+                fill="none" stroke="#6b7a90" stroke-width="2.5" stroke-linejoin="round" opacity=".85"/>
+
+          <!-- mint resultaat -->
+          <path d="M40 300 L86 276 L132 276 L176 244 L222 244 L268 206 L312 206 L356 186 L402 186
+                   L448 236 L494 156 L540 190 L584 262 L630 222 L676 222"
+                fill="none" stroke="#3df2c4" stroke-width="2" stroke-dasharray="5 5" opacity=".9"/>
+
+          <!-- noten -->
+          <g>
+            <rect x="42" y="264" width="86" height="24" rx="5" fill="url(#note)"/>
+            <text x="52" y="281" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">E4</text>
+
+            <rect x="136" y="236" width="82" height="24" rx="5" fill="url(#note)"/>
+            <text x="146" y="253" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">F4</text>
+
+            <rect x="226" y="196" width="80" height="24" rx="5" fill="url(#note)"/>
+            <text x="236" y="213" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">G4</text>
+
+            <rect x="314" y="146" width="78" height="24" rx="5" fill="url(#note)"/>
+            <text x="324" y="163" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">A4</text>
+            <text x="352" y="163" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9" fill="#3d2a10">+8</text>
+
+            <rect x="400" y="206" width="96" height="24" rx="5" fill="url(#note)"/>
+            <text x="410" y="223" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">G4</text>
+
+            <rect x="504" y="126" width="76" height="24" rx="5" fill="url(#note)"/>
+            <text x="514" y="143" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">C5</text>
+            <text x="540" y="143" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9" fill="#3d2a10">F+2</text>
+
+            <rect x="588" y="200" width="88" height="24" rx="5" fill="url(#note)"/>
+            <text x="598" y="217" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">A4</text>
+          </g>
+
+          <!-- selectie -->
+          <rect x="310" y="140" width="86" height="36" rx="7" fill="none" stroke="#3df2c4" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+          <!-- live strook -->
+          <rect x="1" y="382" width="718" height="37" fill="#0f141b"/>
+          <text x="18" y="405" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" fill="#8695a8">Live</text>
+          <path d="M52 400 L70 388 L88 404 L106 392 L124 399 L142 386 L160 401 L178 393" fill="none" stroke="#3df2c4" stroke-width="2"/>
+          <circle cx="196" cy="397" r="4" fill="#ffb547"/>
+          <text x="208" y="401" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" fill="#ffb547">14 cent</text>
+        </g>
+      </svg>
+      <figcaption>Het notenscherm: oranje blokjes zijn je noten, grijs is wat er gezongen is, mint wat je ervan maakt.</figcaption>
+    </figure>
+  </section>
+
+  <section id="wat" class="wrap section">
+    <h2>Wat het doet</h2>
+    <div class="cards">
+      <article class="card">
+        <h3>Noten als blokjes</h3>
+        <p>Elke gezongen noot wordt een blokje met de nootnaam en hoeveel cent hij ernaast zit.
+           Slepen is genoeg: hij klikt vast op de toonsoort die je kiest, <kbd>Option</kbd> maakt hem vrij.</p>
+      </article>
+      <article class="card">
+        <h3>Stem blijft een stem</h3>
+        <p>Pitch, timing én formant zijn apart te schuiven. Omhoog zonder dat het een chipmunk wordt,
+           omlaag zonder dat het dof klinkt.</p>
+      </article>
+      <article class="card">
+        <h3>Luistert mee in FL</h3>
+        <p>Op een mixer-track, één keer play en stop: de noten verschijnen op precies dezelfde tijd
+           als in je playlist. Geen export, geen omweg.</p>
+      </article>
+      <article class="card">
+        <h3>Vibrato eruit, overgang erin</h3>
+        <p><em>Rechttrekken</em> haalt vibrato en uitschieters binnen een noot weg, <em>Overgang</em>
+           bepaalt hoe lang hij vanaf de vorige noot glijdt.</p>
+      </article>
+      <article class="card">
+        <h3>Terug in je playlist</h3>
+        <p>Sleep de mint knop naar je playlist en de bewerkte zang staat er als nieuwe clip —
+           of als MIDI, met de melodie als noten.</p>
+      </article>
+      <article class="card">
+        <h3>Bewaard in je project</h3>
+        <p>De opname en al je bewerkingen gaan mee in het FL-project, verliesvrij als FLAC.
+           Stukken die je niet aanraakt blijven bit-voor-bit origineel.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="gebruiken" class="wrap section">
+    <h2>Zo gebruik je hem</h2>
+    <ol class="steps">
+      <li>
+        <span class="num">1</span>
+        <div>
+          <h3>Zet hem op je vocal-track</h3>
+          <p>Sleep OGV Pitch op de mixer-track waar je zang naartoe gaat. Dubbelklik de clip in de
+             playlist en zet rechtsboven het mixer-tracknummer goed.</p>
+        </div>
+      </li>
+      <li>
+        <span class="num">2</span>
+        <div>
+          <h3>Druk op play, daarna op stop</h3>
+          <p>Hij luistert vanzelf mee. Na een paar seconden staan je noten er, op dezelfde tijd als
+             in je playlist. Hoorde hij niets, dan zegt hij dat gewoon.</p>
+        </div>
+      </li>
+      <li>
+        <span class="num">3</span>
+        <div>
+          <h3>Bewerk en sleep terug</h3>
+          <p>Pitch, tijd of knip met de tools bovenin, sleep noten waar je ze hebben wilt, en sleep
+             het resultaat terug naar je playlist.</p>
+        </div>
+      </li>
+    </ol>
+    <p class="note">
+      Ook handig: sleep een wav, mp3, flac of aiff zo uit de FL-browser in het venster, of zet OGV Pitch
+      als externe audio-editor in FL (<em>Tools → External tools…</em>).
+    </p>
+  </section>
+
+  <section id="bouwen" class="wrap section">
+    <h2>Bouwen</h2>
+    <p class="lead-small">
+      Er is geen installer: je bouwt de plugin zelf vanaf de bron. Nodig zijn macOS 11 of nieuwer,
+      de Xcode Command Line Tools en CMake. JUCE hoef je niet apart te installeren.
+    </p>
+    <pre class="code"><code>xcode-select --install      <span class="c"># alleen als je die nog niet hebt</span>
+brew install cmake          <span class="c"># alleen als je die nog niet hebt</span>
+
+git clone https://github.com/DutchPuma/OGVPitch.git
+cd OGVPitch
+bash build.sh</code></pre>
+    <p class="lead-small">
+      Daarna staat de plugin in <code>~/Library/Audio/Plug-Ins/VST3/OGV Pitch.vst3</code>, de AU in
+      <code>~/Library/Audio/Plug-Ins/Components</code> en de losse app in <code>~/Applications</code>.
+      Zoek in FL Studio opnieuw naar plugins en zet een sterretje bij <strong>OGV Pitch</strong>.
+    </p>
+    <ul class="bullets">
+      <li><code>bash build.sh --release</code> — universele build voor Apple Silicon en Intel, met LTO.</li>
+      <li><code>bash build.sh /pad/naar/JUCE</code> — heb je JUCE al ergens staan.</li>
+      <li>Waar je de repo ook neerzet: het script bouwt in <code>build/</code> ernaast.</li>
+    </ul>
+  </section>
+
+  <section id="goed" class="wrap section">
+    <h2>Goed om te weten</h2>
+    <div class="twocol">
+      <ul class="bullets">
+        <li>Werkt voor één stem tegelijk — lead, adlib, double — niet voor akkoorden of een hele mix.</li>
+        <li>Maximaal 10 minuten per OGV Pitch.</li>
+        <li>Een ingesleept bestand wordt mono, op de sample rate van FL.</li>
+      </ul>
+      <ul class="bullets">
+        <li>FL Studio heeft geen ARA, dus een clip rechtstreeks uit de playlist slepen kan niet;
+            meeluisteren is het alternatief.</li>
+        <li>Schuif je de vocal-clip later in de playlist, neem dan opnieuw op.</li>
+        <li>Een plugin kan de afspeelpositie van FL niet verzetten — de spatiebalk blijft van FL.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <p>OGV Pitch — gemaakt voor FL Studio. <span class="soft">VST3 · AU · Standalone, macOS 11+.</span></p>
+    <p><a href="https://github.com/DutchPuma/OGVPitch">github.com/DutchPuma/OGVPitch</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
