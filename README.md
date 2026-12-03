@@ -6,20 +6,31 @@ blijft daarbij behouden, dus geen chipmunk-geluid.
 
 ## Bouwen (Mac)
 
-Zelfde manier als Vocal Rack. Open Terminal en typ:
+Nodig: macOS 11 of nieuwer, de Xcode Command Line Tools en CMake.
 
 ```bash
-cd "/Volumes/ssd/dev/flp vst/Toonvorm"
+xcode-select --install      # alleen als je die nog niet hebt
+brew install cmake          # alleen als je die nog niet hebt
+
+git clone https://github.com/DutchPuma/OGVPitch.git
+cd OGVPitch
 bash build.sh
 ```
 
+JUCE hoef je niet apart te installeren: staat er geen JUCE in `~/JUCE`, dan haalt CMake
+JUCE 8.0.13 zelf op. Heb je JUCE ergens anders staan, geef dat pad dan mee als
+`bash build.sh /pad/naar/JUCE`. Een universele build (Apple Silicon + Intel, met LTO) maak je
+met `bash build.sh --release`.
+
+Waar je de repo ook neerzet, het maakt niet uit: `build.sh` werkt altijd vanuit de map van
+het script en bouwt in `build/` daarnaast. Bevat je pad een apostrof, dan bouwt hij in
+`~/Library/Caches/OGVPitch-build`, want daar loopt JUCE's VST3-stap op vast.
+
 Daarna staat de plugin in `~/Library/Audio/Plug-Ins/VST3/OGV Pitch.vst3` (en als AU), en de losse app in `~/Applications/OGV Pitch.app`.
-De plugin heette eerst "OGV Pitch"; `build.sh` haalt die oude versie automatisch weg.
+Stond er nog een oude versie met de naam "Toonvorm" in je plugin-mappen? `build.sh` haalt die
+automatisch weg, zodat je hem niet dubbel ziet.
 Zoek in FL Studio opnieuw naar plugins (**Options → Manage plugins → Find installed plugins**)
 en zet een sterretje bij **OGV Pitch**.
-
-> Let op: je interne schijf is bijna vol. Het bouwen zelf gebeurt op de SSD,
-> maar maak voor de zekerheid een paar GB vrij.
 
 ## Gebruiken in FL Studio
 

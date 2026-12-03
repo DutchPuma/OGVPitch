@@ -30,7 +30,7 @@ endif()
 
 juce_add_plugin(OGVPitch
     COMPANY_NAME "OGV"
-    BUNDLE_ID "com.vocalrack.toonvorm"
+    BUNDLE_ID "com.ogv.ogvpitch"
     PLUGIN_MANUFACTURER_CODE Vrka
     PLUGIN_CODE Tvm1
     FORMATS VST3 AU Standalone
@@ -86,5 +86,5 @@ if(OGVPITCH_LTO)
     target_link_libraries(OGVPitch PUBLIC juce::juce_recommended_lto_flags)
 endif()
 
-# Test van de rekenkern (optioneel): cmake --build build --target toonvorm_test
+# Test van de rekenkern (optioneel): cmake --build build --target ogvpitch_test
 add_executable(ogvpitch_test EXCLUDE_FROM_ALL tests/core_test.cpp Source/PitchCore.cpp)

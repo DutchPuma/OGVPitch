@@ -6,7 +6,9 @@
 #   ./build.sh --release        voor iedereen: Apple Silicon + Intel, met LTO (voor de installer, duurt lang)
 #   ./build.sh /pad/naar/JUCE   andere JUCE-map (kan samen met --release)
 set -euo pipefail
-cd "$(dirname "$0")"
+# Werk altijd vanuit de map van dit script, waar de repo ook staat of gecloned is.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
 
 RELEASE=0
 JUCE_PATH="$HOME/JUCE"
