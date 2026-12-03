@@ -61,8 +61,8 @@
           <rect x="120" y="16" width="40" height="16" rx="4" fill="#3df2c4"/>
           <circle cx="196" cy="24" r="6" fill="#ff4d5e"/>
           <rect x="212" y="16" width="46" height="16" rx="4" fill="#1a2230" stroke="#2c3848"/>
-          <rect x="612" y="14" width="90" height="20" rx="5" fill="#3df2c4"/>
-          <text x="657" y="28" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#0b0f14" text-anchor="middle">Sleep naar FL</text>
+          <rect x="594" y="14" width="108" height="20" rx="5" fill="#3df2c4"/>
+          <text x="648" y="28" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#0b0f14" text-anchor="middle">Sleep naar FL</text>
 
           <!-- lineaal -->
           <rect x="1" y="47" width="718" height="26" fill="#0f141b"/>
@@ -104,23 +104,23 @@
             <rect x="226" y="196" width="80" height="24" rx="5" fill="url(#note)"/>
             <text x="236" y="213" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">G4</text>
 
-            <rect x="314" y="146" width="78" height="24" rx="5" fill="url(#note)"/>
+            <rect x="314" y="146" width="90" height="24" rx="5" fill="url(#note)"/>
             <text x="324" y="163" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">A4</text>
-            <text x="352" y="163" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9" fill="#3d2a10">+8</text>
+            <text x="394" y="163" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" fill="#3d2a10" text-anchor="end">+8</text>
 
             <rect x="400" y="206" width="96" height="24" rx="5" fill="url(#note)"/>
             <text x="410" y="223" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">G4</text>
 
-            <rect x="504" y="126" width="76" height="24" rx="5" fill="url(#note)"/>
+            <rect x="504" y="126" width="96" height="24" rx="5" fill="url(#note)"/>
             <text x="514" y="143" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">C5</text>
-            <text x="540" y="143" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9" fill="#3d2a10">F+2</text>
+            <text x="588" y="143" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" fill="#3d2a10" text-anchor="end">F+2</text>
 
             <rect x="588" y="200" width="88" height="24" rx="5" fill="url(#note)"/>
             <text x="598" y="217" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#20140a">A4</text>
           </g>
 
           <!-- selectie -->
-          <rect x="310" y="140" width="86" height="36" rx="7" fill="none" stroke="#3df2c4" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <rect x="310" y="140" width="98" height="36" rx="7" fill="none" stroke="#3df2c4" stroke-width="1.5" stroke-dasharray="4 3"/>
 
           <!-- live strook -->
           <rect x="1" y="382" width="718" height="37" fill="#0f141b"/>
@@ -210,12 +210,7 @@
       Er is geen installer: je bouwt de plugin zelf vanaf de bron. Nodig zijn macOS 11 of nieuwer,
       de Xcode Command Line Tools en CMake. JUCE hoef je niet apart te installeren.
     </p>
-    <pre class="code"><code>xcode-select --install      <span class="c"># alleen als je die nog niet hebt</span>
-brew install cmake          <span class="c"># alleen als je die nog niet hebt</span>
-
-git clone https://github.com/DutchPuma/OGVPitch.git
-cd OGVPitch
-bash build.sh</code></pre>
+    <pre class="code"><code><span class="line"><span class="cmd">xcode-select --install</span><span class="c"># alleen als je die nog niet hebt</span></span><span class="line"><span class="cmd">brew install cmake</span><span class="c"># alleen als je die nog niet hebt</span></span><span class="line leeg"></span><span class="line"><span class="cmd breed">git clone https://github.com/<wbr>DutchPuma/OGVPitch.git</span></span><span class="line"><span class="cmd">cd OGVPitch</span></span><span class="line"><span class="cmd">bash build.sh</span></span></code></pre>
     <p class="lead-small">
       Daarna staat de plugin in <code>~/Library/Audio/Plug-Ins/VST3/OGV Pitch.vst3</code>, de AU in
       <code>~/Library/Audio/Plug-Ins/Components</code> en de losse app in <code>~/Applications</code>.
