@@ -149,6 +149,13 @@ toonsoort niet, kies dan zelf de goede bij Schaal en Grondtoon en schuif even aa
 | Zoomen | **Cmd + scrollen** (rond de muis), **Page Up / Page Down**, of knijpen op het trackpad |
 | Zoomen op een vak | **Cmd + rechts slepen**. Cmd + rechtsklik zonder slepen = terug naar de vorige zoom. |
 | Zoomen op de selectie | **Shift + Z** |
+| Schuifbalk bovenaan | Sleep de greep om te scrollen, sleep een **rand** om te zoomen, en klik ernaast om ernaartoe te springen. Je ziet er al je noten klein in. |
+| Schuiven | Scrollen = omhoog/omlaag, **Shift + scrollen** = links/rechts, **middelste muisknop slepen** = alle kanten op |
+| Snap | Keuzemenu in de middelste balk: uit, stap (1/16), halve tel, tel of maat. Geldt voor verplaatsen, oprekken, knippen en de positie. **Option (Alt)** ingedrukt = tijdelijk vrij. |
+
+Een plugin kan de afspeelpositie van FL zelf niet verzetten. Klikken in de lineaal kiest
+dus waar **▶ Afspelen in OGV Pitch** begint. Net als in FL springt de marker na het stoppen
+terug naar waar je op play drukte (zowel bij ▶ Afspelen als bij afspelen in FL).
 
 #### Een stuk highlighten: lus en fragment exporteren
 
@@ -165,13 +172,6 @@ randen, en de noten in dat stuk worden geselecteerd. Dan:
 Zang die je vanaf de playlist hebt opgenomen speelt in FL mee op de plek van FL zelf. Daar
 kan OGV Pitch FL niet laten herhalen: gebruik dan ▶ Afspelen om de lus te horen, of de
 loop van FL zelf.
-| Schuifbalk bovenaan | Sleep de greep om te scrollen, sleep een **rand** om te zoomen, en klik ernaast om ernaartoe te springen. Je ziet er al je noten klein in. |
-| Schuiven | Scrollen = omhoog/omlaag, **Shift + scrollen** = links/rechts, **middelste muisknop slepen** = alle kanten op |
-| Snap | Keuzemenu in de middelste balk: uit, stap (1/16), halve tel, tel of maat. Geldt voor verplaatsen, oprekken, knippen en de positie. **Option (Alt)** ingedrukt = tijdelijk vrij. |
-
-Een plugin kan de afspeelpositie van FL zelf niet verzetten. Klikken in de lineaal kiest
-dus waar **▶ Afspelen in OGV Pitch** begint. Net als in FL springt de marker na het stoppen
-terug naar waar je op play drukte (zowel bij ▶ Afspelen als bij afspelen in FL).
 
 ### Schuiven
 
@@ -184,7 +184,6 @@ noot selecteert, laten de schuiven de waarde van die noot zien.
 | **Overgang** | Hoe lang de toon vanaf de vorige noot glijdt (0 = natuurlijk, tot 400 ms). In de noot zie je een mint wigje. |
 | **Formant** | Klankkleur: min = donkerder en voller, plus = lichter en jonger. De toon blijft hetzelfde. Dubbelklik zet hem terug op 0. |
 | **Vibrato** | Hoeveel vibrato er blijft: 0 % = weg, 100 % = zoals gezongen, 200 % = dubbel zo veel. Dubbelklik zet hem terug op 100 %. |
-
 | **Volume** | Volume van de noot, −24 tot +12 dB (0 = zoals gezongen). In de noot staat dan bv. "−6.0 dB". Dubbelklik = 0. |
 | **Fade in / Fade uit** | De noot zacht laten beginnen of uitklinken (0–2000 ms). |
 
