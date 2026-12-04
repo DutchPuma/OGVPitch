@@ -88,3 +88,6 @@ endif()
 
 # Test van de rekenkern (optioneel): cmake --build build --target ogvpitch_test
 add_executable(ogvpitch_test EXCLUDE_FROM_ALL tests/core_test.cpp Source/PitchCore.cpp)
+
+# Test van de polyfone detectie (optioneel): cmake --build build --target ogvpitch_poly_test
+add_executable(ogvpitch_poly_test EXCLUDE_FROM_ALL tests/poly_test.cpp Source/PolyCore.cpp)

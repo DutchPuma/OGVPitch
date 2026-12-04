@@ -4,12 +4,13 @@
 #include "PluginProcessor.h"
 #include "Theme.h"
 #include "Instellingen.h"
+#include <optional>
 
 class NoteCanvas : public juce::Component,
                    private juce::Timer
 {
 public:
-    explicit NoteCanvas (ToonvormProcessor&);
+    explicit NoteCanvas (OGVPitchProcessor&);
 
     void paint (juce::Graphics&) override;
     void resized() override {}
@@ -31,7 +32,7 @@ public:
     std::function<void()> onGereedschapVeranderd;
 
     // Schuiven bovenin (werken op de selectie, of op alles als niets geselecteerd is)
-    enum class Eigenschap { Rechttrekken, Overgang, Formant };
+    enum class Eigenschap { Rechttrekken, Overgang, Formant, Vibrato, Volume, FadeIn, FadeUit };
     void schuifStart();
     void schuifWaarde (Eigenschap, float waarde);   // 0..1 / ms / halve tonen
     void schuifEind();
@@ -43,11 +44,28 @@ public:
     Snap getSnap() const { return snap; }
 
     void allesOpToon();
+
+    // Auto-correctie: toonsoort herkennen uit alle noten, en corrigeren met een sterkte (0..1).
+    // autoZet werkt op de selectie (of alles) en gaat steeds uit van de gemeten toon.
+    pc::Toonsoort herkenToonsoort() const;
+    void autoZet (float sterkte);
+    // Macro (zoals Melodyne): toon 0..1 = naar de toon in de schaal, drift 0..1 = wiebelen rechttrekken.
+    void macroZet (float toon, float drift);
     bool samenvoegen();       // geselecteerde noten (aaneengesloten) samenvoegen
     void passend();
     int aantalGeselecteerd() const { return (int) selectie.size(); }
 
     std::function<void()> onSelectieVeranderd;
+    std::function<void()> onToonsoortVeranderd;   // toonsoort/schaal gekozen in het menu
+    std::function<void()> onSnapVeranderd;        // snap gekozen in het menu
+    std::function<void()> onExportAudio, onExportMidi;
+    std::function<void()> onLusVeranderd;          // gehighlight stuk (lus) veranderd
+
+    // Bewerkingen uit het menu
+    void kopieerBewerking();      // instellingen van de (eerste) geselecteerde noot onthouden
+    void plakBewerking();         // en op de selectie zetten
+    void dempWissel();            // geselecteerde noten dempen of weer laten klinken
+    void kwantiseerSelectie();    // tijd op het raster (snap)
 
 private:
     void timerCallback() override;
@@ -89,14 +107,14 @@ private:
     void knipOp (int idx, float x);
     void updateCursor (juce::Point<float>);
 
-    ToonvormProcessor& proc;
+    OGVPitchProcessor& proc;
 
     // Kopie van het model om te tekenen
     juce::uint32 gezieneVersie = 0xffffffff;
     pc::Analysis analysis;
     std::vector<pc::Note> notes;
     std::vector<float> doelMidi;   // pitch na bewerking, per bron-frame
-    ToonvormProcessor::Status laatsteStatus = ToonvormProcessor::Status::Leeg;
+    OGVPitchProcessor::Status laatsteStatus = OGVPitchProcessor::Status::Leeg;
 
     // Beeld
     double viewStart = 0.0;    // seconden links in beeld
@@ -104,13 +122,15 @@ private:
     float topMidi = 84.0f;     // bovenste noot in beeld
     float pxPerSemi = 16.0f;
     bool volgAfspeelkop = true;
+    bool speeldeVorige = false;
 
     Gereedschap gereedschap = Gereedschap::Pitch;
     Snap snap = Snap::Stap;
 
     struct Zoom { double start, pps; float top, semi; };
     std::vector<Zoom> zoomGeschiedenis;
-    juce::Range<double> tijdSelectie;     // Cmd+slepen in de lineaal
+    juce::Range<double> tijdSelectie;     // slepen in de lineaal: het gehighlighte stuk (= lus)
+    void zetTijdSelectie (juce::Range<double>);
 
     // Uitleg-vak: kruisje = voor nu weg, "Niet meer tonen" = voorgoed (alle projecten)
     GedeeldeInstellingen instellingen;
@@ -120,6 +140,7 @@ private:
 
     // Selectie en slepen
     std::vector<int> selectie;
+    std::optional<pc::Note> kopieBewerkingNoot;
     enum class Sleep { Geen, Pitch, Verplaats, RandLinks, RandRechts, Vak,
                        Pan, ZoomVak, Positie, TijdSelectie, ScrollGreep, ScrollLinks, ScrollRechts };
     Sleep sleep = Sleep::Geen;

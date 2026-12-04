@@ -1,10 +1,18 @@
 #include "NoteCanvas.h"
 
-NoteCanvas::NoteCanvas (ToonvormProcessor& p) : proc (p)
+NoteCanvas::NoteCanvas (OGVPitchProcessor& p) : proc (p)
 {
     setWantsKeyboardFocus (true);
     setOpaque (true);
+    if (proc.heeftLus()) tijdSelectie = { proc.getLusBegin(), proc.getLusEind() };   // venster opnieuw geopend
     startTimerHz (30);
+}
+
+void NoteCanvas::zetTijdSelectie (juce::Range<double> r)
+{
+    tijdSelectie = r;
+    proc.zetLus (r.getStart(), r.getEnd());   // afspelen herhaalt dit stuk, exporteren geeft dit stuk
+    if (onLusVeranderd) onLusVeranderd();
 }
 
 // ===========================================================================
@@ -116,13 +124,17 @@ void NoteCanvas::timerCallback()
 {
     haalModelOp();
 
+    // lus weggehaald door de plugin zelf (nieuwe opname, ander bestand, wissen)
+    if (! proc.heeftLus() && ! tijdSelectie.isEmpty() && sleep != Sleep::TijdSelectie)
+        zetTijdSelectie ({});
+
     const auto st = proc.getStatus();
     if (st != laatsteStatus)
     {
         // net klaar met analyseren: alles netjes in beeld
-        if (laatsteStatus == ToonvormProcessor::Status::Analyseren && ! notes.empty())
+        if (laatsteStatus == OGVPitchProcessor::Status::Analyseren && ! notes.empty())
             passend();
-        if (st == ToonvormProcessor::Status::Opnemen || st == ToonvormProcessor::Status::KlaarOmOpTeNemen)
+        if (st == OGVPitchProcessor::Status::Opnemen || st == OGVPitchProcessor::Status::KlaarOmOpTeNemen)
         {
             viewStart = 0.0;
             volgAfspeelkop = true;
@@ -130,8 +142,11 @@ void NoteCanvas::timerCallback()
         laatsteStatus = st;
     }
 
-    // afspeelkop volgen
-    if (volgAfspeelkop && (proc.isHostPlaying() || proc.isAanHetAfspelen()))
+    // afspeelkop volgen; begint het afspelen opnieuw, dan volgen we weer (zoals in FL)
+    const bool speeltNu = proc.isHostPlaying() || proc.isAanHetAfspelen();
+    if (speeltNu && ! speeldeVorige) volgAfspeelkop = true;
+    speeldeVorige = speeltNu;
+    if (volgAfspeelkop && speeltNu)
     {
         const double ph = proc.getPlayheadSeconds();
         const float x = xVoorTijd (ph);
@@ -140,7 +155,7 @@ void NoteCanvas::timerCallback()
     }
 
     // tijdens opnemen de laatste toon in beeld houden
-    if (st == ToonvormProcessor::Status::Opnemen && ! analysis.frames.empty())
+    if (st == OGVPitchProcessor::Status::Opnemen && ! analysis.frames.empty())
     {
         for (int i = (int) analysis.frames.size(); --i >= juce::jmax (0, (int) analysis.frames.size() - 40);)
         {
@@ -180,6 +195,9 @@ void NoteCanvas::paint (juce::Graphics& g)
             const float x1 = xVoorTijd (tijdSelectie.getStart()), x2 = xVoorTijd (tijdSelectie.getEnd());
             g.setColour (kleur::mint.withAlpha (0.08f));
             g.fillRect (x1, (float) area.getY(), x2 - x1, (float) area.getHeight());
+            g.setColour (kleur::mint.withAlpha (0.35f));
+            g.drawVerticalLine ((int) x1, (float) area.getY(), (float) area.getBottom());
+            g.drawVerticalLine ((int) x2, (float) area.getY(), (float) area.getBottom());
         }
 
         // afspeelkop
@@ -363,8 +381,13 @@ void NoteCanvas::tekenLineaal (juce::Graphics& g)
         const float x2 = xVoorTijd (tijdSelectie.getEnd());
         if (x2 > x1)
         {
-            g.setColour (kleur::mint.withAlpha (0.35f));
-            g.fillRect (x1, (float) y0, x2 - x1, 4.0f);
+            // lus: de hele lineaal kleurt mee, met een balk en haakjes aan de randen
+            g.setColour (kleur::mint.withAlpha (0.16f));
+            g.fillRect (x1, (float) y0, x2 - x1, (float) (linealHoogte - y0));
+            g.setColour (kleur::mint.withAlpha (0.8f));
+            g.fillRect (x1, (float) y0, x2 - x1, 3.0f);
+            g.fillRect (x1, (float) y0, 2.0f, (float) (linealHoogte - y0));
+            g.fillRect (x2 - 2.0f, (float) y0, 2.0f, (float) (linealHoogte - y0));
         }
     }
 
@@ -428,10 +451,21 @@ void NoteCanvas::tekenNoten (juce::Graphics& g)
             g.fillPath (dashed);
         }
 
-        juce::ColourGradient grad (kleur::amber.withAlpha (sel ? 1.0f : 0.85f), 0, r.getY(),
-                                   kleur::koraal.withAlpha (sel ? 1.0f : 0.8f), 0, r.getBottom(), false);
-        g.setGradientFill (grad);
-        g.fillRoundedRectangle (r, 4.0f);
+        if (n.gedempt)
+        {
+            // gedempt: grijs en doorgestreept
+            g.setColour (kleur::tekstZacht.withAlpha (0.28f));
+            g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (kleur::tekstZacht.withAlpha (0.7f));
+            g.drawLine (r.getX() + 3.0f, r.getCentreY(), r.getRight() - 3.0f, r.getCentreY(), 1.2f);
+        }
+        else
+        {
+            juce::ColourGradient grad (kleur::amber.withAlpha (sel ? 1.0f : 0.85f), 0, r.getY(),
+                                       kleur::koraal.withAlpha (sel ? 1.0f : 0.8f), 0, r.getBottom(), false);
+            g.setGradientFill (grad);
+            g.fillRoundedRectangle (r, 4.0f);
+        }
 
         // overgang: een mint wigje aan het begin
         if (n.overgang > 0.0f)
@@ -465,6 +499,8 @@ void NoteCanvas::tekenNoten (juce::Graphics& g)
             if (std::abs (cent) >= 5.0f) tekst << (cent > 0 ? " +" : " ") << (int) std::round (cent);
             if (std::abs (n.formant) >= 0.05f && r.getWidth() > 80.0f)
                 tekst << "  F" << (n.formant > 0 ? "+" : "") << juce::String (n.formant, 1);
+            if (std::abs (n.gain) >= 0.05f && r.getWidth() > 80.0f)
+                tekst << "  " << (n.gain > 0 ? "+" : "") << juce::String (n.gain, 1) << " dB";
             g.setColour (kleur::achtergrond.withAlpha (0.85f));
             g.setFont (juce::FontOptions (juce::jlimit (9.0f, 12.0f, r.getHeight() * 0.75f), juce::Font::bold));
             g.drawText (tekst, r.reduced (5.0f, 0.0f), juce::Justification::centredLeft, false);
@@ -497,15 +533,19 @@ void NoteCanvas::tekenCurves (juce::Graphics& g)
         const int f1 = juce::jlimit (0, nf, (int) std::ceil (tR * fps()) + 1);
         juce::Path ruw;
         bool open = false;
+        float vorige = 0.0f;
         for (int f = f0; f < f1; ++f)
         {
             const float m = analysis.midi (f);
             if (std::isnan (m)) { open = false; continue; }
             const float x = xVoorTijd (frameTijd (f)), y = yVoorMidi (m);
-            if (! open) { ruw.startNewSubPath (x, y); open = true; } else ruw.lineTo (x, y);
+            // geen lijn trekken over een grote sprong (dat gaf de lange verticale strepen)
+            if (! open || std::abs (m - vorige) > 1.5f) { ruw.startNewSubPath (x, y); open = true; }
+            else ruw.lineTo (x, y);
+            vorige = m;
         }
         g.setColour (kleur::ruwePitch.withAlpha (0.8f));
-        g.strokePath (ruw, juce::PathStrokeType (1.2f));
+        g.strokePath (ruw, juce::PathStrokeType (pxPerSemi < 8.0f ? 0.8f : 1.2f));
     }
 
     // mint: wat je na de bewerking hoort, op de nieuwe plek
@@ -514,16 +554,21 @@ void NoteCanvas::tekenCurves (juce::Graphics& g)
     {
         if (frameTijd (n.outEnd) < tL || frameTijd (n.outStart) > tR) continue;
         bool open = false;
+        float vorige = 0.0f;
         for (int f = juce::jmax (0, n.startFrame); f < juce::jmin (nf, n.endFrame); ++f)
         {
             const float d = f < (int) doelMidi.size() ? doelMidi[(size_t) f] : std::numeric_limits<float>::quiet_NaN();
             if (std::isnan (d)) { open = false; continue; }
             const float x = xVoorTijd (frameTijd (n.uitVoorBron (f))), y = yVoorMidi (d);
-            if (! open) { bewerkt.startNewSubPath (x, y); open = true; } else bewerkt.lineTo (x, y);
+            if (! open || std::abs (d - vorige) > 1.5f) { bewerkt.startNewSubPath (x, y); open = true; }
+            else bewerkt.lineTo (x, y);
+            vorige = d;
         }
     }
-    g.setColour (kleur::mint);
-    g.strokePath (bewerkt, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    // ver uitgezoomd: dunnere lijn, zodat de noten zelf zichtbaar blijven
+    g.setColour (kleur::mint.withAlpha (pxPerSemi < 8.0f ? 0.8f : 1.0f));
+    g.strokePath (bewerkt, juce::PathStrokeType (pxPerSemi < 8.0f ? 1.0f : 2.0f,
+                                                 juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 void NoteCanvas::tekenUitleg (juce::Graphics& g)
@@ -536,14 +581,14 @@ void NoteCanvas::tekenUitleg (juce::Graphics& g)
         "Zet je vocal op deze mixer-track: dubbelklik op de clip in de playlist en zet "
         "rechtsboven het mixer-tracknummer op de track waar OGV Pitch op staat."));
 
-    if (st == ToonvormProcessor::Status::KlaarOmOpTeNemen && proc.hoordeGeenZang())
+    if (st == OGVPitchProcessor::Status::KlaarOmOpTeNemen && proc.hoordeGeenZang())
     {
         kop = "Ik hoorde geen zang";
         sub = routing + "\n\nDruk daarna gewoon weer op play.";
         kort = "Ik hoorde geen zang: staat je vocal op deze mixer-track?";
         welkom = true;
     }
-    else if (st == ToonvormProcessor::Status::KlaarOmOpTeNemen || st == ToonvormProcessor::Status::Leeg)
+    else if (st == OGVPitchProcessor::Status::KlaarOmOpTeNemen || st == OGVPitchProcessor::Status::Leeg)
     {
         kop = juce::String (juce::CharPointer_UTF8 ("Druk op play in FL \xe2\x80\x94 ik luister mee"));
         sub = juce::String (juce::CharPointer_UTF8 (
@@ -553,11 +598,11 @@ void NoteCanvas::tekenUitleg (juce::Graphics& g)
               + juce::String (juce::CharPointer_UTF8 ("\n\nOf sleep een audiobestand in dit venster."));
         welkom = true;
     }
-    else if (st == ToonvormProcessor::Status::Opnemen)
+    else if (st == OGVPitchProcessor::Status::Opnemen)
     {
         kort = juce::String (juce::CharPointer_UTF8 ("Luistert mee\xe2\x80\xa6 druk op stop als je klaar bent"));
     }
-    else if (st == ToonvormProcessor::Status::Analyseren && notes.empty())
+    else if (st == OGVPitchProcessor::Status::Analyseren && notes.empty())
     {
         kort = juce::String (juce::CharPointer_UTF8 ("Noten zoeken\xe2\x80\xa6"));
     }
@@ -609,7 +654,7 @@ void NoteCanvas::tekenUitleg (juce::Graphics& g)
     if (kort.isEmpty()) return;
 
     // klein regeltje linksboven
-    const bool rec = st == ToonvormProcessor::Status::Opnemen;
+    const bool rec = st == OGVPitchProcessor::Status::Opnemen;
     g.setColour (rec ? kleur::opname : kleur::amber);
     g.fillEllipse ((float) toetsBreedte + 12.0f, (float) linealHoogte + 12.0f, 10.0f, 10.0f);
     g.setColour (kleur::tekst);
@@ -665,6 +710,53 @@ void NoteCanvas::allesOpToon()
     bewerkSelectie ([this] (pc::Note& n) { n.shift = proc.dichtstbijzijndeToon (n.target()) - n.detected; });
 }
 
+pc::Toonsoort NoteCanvas::herkenToonsoort() const
+{
+    return pc::herkenToonsoort (notes);
+}
+
+void NoteCanvas::autoZet (float sterkte)
+{
+    {
+        const juce::ScopedLock sl (proc.modelLock);
+        const int root = proc.grondtoon.load(), sch = proc.schaal.load();
+        if (selectie.empty())
+            pc::autoCorrectie (proc.notes, root, sch, sterkte);
+        else
+        {
+            std::vector<pc::Note> deel;
+            for (int i : selectie) if (i < (int) proc.notes.size()) deel.push_back (proc.notes[(size_t) i]);
+            pc::autoCorrectie (deel, root, sch, sterkte);
+            size_t k = 0;
+            for (int i : selectie) if (i < (int) proc.notes.size()) proc.notes[(size_t) i] = deel[k++];
+        }
+        ++proc.modelVersion;
+    }
+    haalModelOp();
+    repaint();
+}
+
+void NoteCanvas::macroZet (float toon, float drift)
+{
+    {
+        const juce::ScopedLock sl (proc.modelLock);
+        const int root = proc.grondtoon.load(), sch = proc.schaal.load();
+        if (selectie.empty())
+            pc::macroCorrectie (proc.notes, root, sch, toon, drift);
+        else
+        {
+            std::vector<pc::Note> deel;
+            for (int i : selectie) if (i < (int) proc.notes.size()) deel.push_back (proc.notes[(size_t) i]);
+            pc::macroCorrectie (deel, root, sch, toon, drift);
+            size_t k = 0;
+            for (int i : selectie) if (i < (int) proc.notes.size()) proc.notes[(size_t) i] = deel[k++];
+        }
+        ++proc.modelVersion;
+    }
+    haalModelOp();
+    repaint();
+}
+
 void NoteCanvas::schuifStart()
 {
     proc.bewaarVoorUndo();
@@ -681,6 +773,10 @@ void NoteCanvas::schuifWaarde (Eigenschap e, float v)
                 case Eigenschap::Rechttrekken: n.drift = juce::jlimit (0.0f, 1.0f, v); break;
                 case Eigenschap::Overgang:     n.overgang = juce::jlimit (0.0f, 500.0f, v); break;
                 case Eigenschap::Formant:      n.formant = juce::jlimit (-12.0f, 12.0f, v); break;
+                case Eigenschap::Vibrato:      n.vibrato = juce::jlimit (0.0f, 2.0f, v); break;
+                case Eigenschap::Volume:       n.gain = juce::jlimit (-60.0f, 24.0f, v); break;
+                case Eigenschap::FadeIn:       n.fadeIn = juce::jlimit (0.0f, 5000.0f, v); break;
+                case Eigenschap::FadeUit:      n.fadeOut = juce::jlimit (0.0f, 5000.0f, v); break;
             }
         };
         if (selectie.empty()) for (auto& n : proc.notes) zet (n);
@@ -707,6 +803,10 @@ float NoteCanvas::waardeVanSelectie (Eigenschap e) const
         case Eigenschap::Rechttrekken: return n->drift;
         case Eigenschap::Overgang:     return n->overgang;
         case Eigenschap::Formant:      return n->formant;
+        case Eigenschap::Vibrato:      return n->vibrato;
+        case Eigenschap::Volume:       return n->gain;
+        case Eigenschap::FadeIn:       return n->fadeIn;
+        case Eigenschap::FadeUit:      return n->fadeOut;
     }
     return 0.0f;
 }
@@ -792,22 +892,87 @@ void NoteCanvas::passend()
     repaint();
 }
 
+void NoteCanvas::kopieerBewerking()
+{
+    const int i = selectie.empty() ? -1 : selectie.front();
+    if (i >= 0 && i < (int) notes.size()) kopieBewerkingNoot = notes[(size_t) i];
+}
+
+void NoteCanvas::plakBewerking()
+{
+    if (! kopieBewerkingNoot.has_value() || selectie.empty()) return;
+    const auto bron = *kopieBewerkingNoot;
+    const float bronAfwijking = bron.target() - std::round (bron.target());   // bijv. "precies op toon"
+    const bool bronVerschoven = std::abs (bron.shift) > 0.01f;
+    bewerkSelectie ([this, bron, bronAfwijking, bronVerschoven] (pc::Note& n)
+    {
+        n.drift = bron.drift;
+        n.vibrato = bron.vibrato;
+        n.formant = bron.formant;
+        n.overgang = bron.overgang;
+        n.gedempt = bron.gedempt;
+        n.gain = bron.gain;
+        n.fadeIn = bron.fadeIn;
+        n.fadeOut = bron.fadeOut;
+        // was de bron gecorrigeerd? dan deze noot op dezelfde manier op toon zetten
+        if (bronVerschoven)
+            n.shift = proc.dichtstbijzijndeToon (n.detected) + bronAfwijking - n.detected;
+    });
+}
+
+void NoteCanvas::dempWissel()
+{
+    if (selectie.empty()) return;
+    bool allemaalGedempt = true;
+    for (int i : selectie) if (i < (int) notes.size() && ! notes[(size_t) i].gedempt) allemaalGedempt = false;
+    bewerkSelectie ([allemaalGedempt] (pc::Note& n) { n.gedempt = ! allemaalGedempt; });
+}
+
+void NoteCanvas::kwantiseerSelectie()
+{
+    const double tel = tijdPerTel();
+    const double stap = snap == Snap::Stap ? tel / 4.0 : snap == Snap::HalveTel ? tel / 2.0
+                      : snap == Snap::Tel ? tel : snap == Snap::Maat ? tel * proc.getMaatTeller() : tel / 4.0;
+    std::vector<int> welke = selectie;
+    if (welke.empty()) for (int i = 0; i < (int) notes.size(); ++i) welke.push_back (i);
+    bewerkLijst ([&] (std::vector<pc::Note>& ns) { pc::kwantiseer (ns, welke, stap * fps(), (int) analysis.frames.size()); });
+}
+
 void NoteCanvas::toonMenu (int idx, juce::Point<float> waar)
 {
     if (idx >= 0 && std::find (selectie.begin(), selectie.end(), idx) == selectie.end())
         selecteer (idx, false);
 
     const bool alles = selectie.empty();
+    const bool heeftSel = ! selectie.empty();
+    bool gedempt = heeftSel;
+    for (int i : selectie) if (i < (int) notes.size() && ! notes[(size_t) i].gedempt) gedempt = false;
+
     juce::PopupMenu m;
     m.addSectionHeader (alles ? "Alle noten" : (selectie.size() == 1 ? juce::String ("Deze noot") : juce::String (selectie.size()) + " noten"));
+    m.addItem (50, "Ongedaan maken  (Cmd+Z)");
+    m.addItem (51, "Opnieuw  (Cmd+Shift+Z)");
+    m.addSeparator();
+    m.addItem (52, "Bewerking kopieren  (Cmd+C)", heeftSel);
+    m.addItem (53, "Bewerking plakken  (Cmd+V)", heeftSel && kopieBewerkingNoot.has_value());
+    m.addItem (54, gedempt ? "Weer laten klinken  (Delete)" : "Dempen  (Delete)", heeftSel);
+    m.addSeparator();
+    m.addItem (55, "Tijd kwantiseren  (Q)");
     m.addItem (1, "Op toon trekken");
-    m.addItem (2, "Wiebelen half rechttrekken");
-    m.addItem (3, "Wiebelen helemaal rechttrekken");
-    m.addItem (4, "Wiebelen terugzetten");
     m.addSeparator();
-    m.addItem (5, "Octaaf omhoog");
-    m.addItem (6, "Octaaf omlaag");
-    m.addSeparator();
+
+    juce::PopupMenu wieb;
+    wieb.addItem (4, "Niet rechttrekken");
+    wieb.addItem (2, "Half rechttrekken");
+    wieb.addItem (3, "Helemaal rechttrekken");
+    m.addSubMenu ("Wiebelen (toon)", wieb);
+    juce::PopupMenu vib;
+    vib.addItem (60, "Weg (0 %)");
+    vib.addItem (61, "Minder (50 %)");
+    vib.addItem (62, "Zoals gezongen (100 %)");
+    vib.addItem (63, "Meer (150 %)");
+    vib.addItem (64, "Veel meer (200 %)");
+    m.addSubMenu ("Vibrato", vib);
     juce::PopupMenu ov;
     ov.addItem (20, "Geen");
     ov.addItem (21, "Kort (60 ms)");
@@ -819,11 +984,47 @@ void NoteCanvas::toonMenu (int idx, juce::Point<float> waar)
     fo.addItem (31, "Normaal (0)");
     fo.addItem (32, "Lichter (+3)");
     m.addSubMenu ("Formant", fo);
+    juce::PopupMenu oct;
+    oct.addItem (5, "Octaaf omhoog");
+    oct.addItem (6, "Octaaf omlaag");
+    m.addSubMenu ("Octaaf", oct);
     m.addSeparator();
+
+    m.addItem (56, "Knipmodus  (C)", true, gereedschap == Gereedschap::Knip);
     m.addItem (10, "Knip hier", idx >= 0);
     m.addItem (11, "Samenvoegen met volgende", idx >= 0 && idx + 1 < (int) notes.size());
-    m.addItem (12, "Geselecteerde samenvoegen", selectie.size() >= 2);
+    m.addItem (12, "Geselecteerde samenvoegen  (J)", selectie.size() >= 2);
     m.addItem (13, "Timing terugzetten");
+    m.addSeparator();
+
+    // toonsoort en raster
+    m.addItem (57, "Vastklikken aan toonsoort", true, proc.snapNaarSchaal.load());
+    {
+        static const char* namen[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        const int root = proc.grondtoon.load(), sch = proc.schaal.load();
+        juce::PopupMenu ts, maj, min;
+        for (int i = 0; i < 12; ++i)
+        {
+            maj.addItem (100 + i, namen[i], true, sch == 1 && root == i);
+            min.addItem (120 + i, juce::String (namen[i]) + "m", true, sch == 2 && root == i);
+        }
+        ts.addItem (99, "Chromatisch (alle halve tonen)", true, sch == 0);
+        ts.addSubMenu ("Majeur", maj);
+        ts.addSubMenu ("Mineur", min);
+        m.addSubMenu ("Toonsoort", ts);
+    }
+    {
+        juce::PopupMenu sn;
+        sn.addItem (140 + (int) Snap::Geen, "Uit", true, snap == Snap::Geen);
+        sn.addItem (140 + (int) Snap::Stap, "Stap (1/16)", true, snap == Snap::Stap);
+        sn.addItem (140 + (int) Snap::HalveTel, "Halve tel", true, snap == Snap::HalveTel);
+        sn.addItem (140 + (int) Snap::Tel, "Tel", true, snap == Snap::Tel);
+        sn.addItem (140 + (int) Snap::Maat, "Maat", true, snap == Snap::Maat);
+        m.addSubMenu ("Snap (raster)", sn);
+    }
+    m.addSeparator();
+    m.addItem (58, "Exporteer als audio (naar de playlist)...");
+    m.addItem (59, "Exporteer melodie als MIDI (naar de piano roll)...");
     m.addSeparator();
     m.addItem (7, "Alles terug naar origineel");
     if (instellingen->uitlegVerborgen() || uitlegWeg)
@@ -834,6 +1035,10 @@ void NoteCanvas::toonMenu (int idx, juce::Point<float> waar)
 
     m.showMenuAsync (juce::PopupMenu::Options(), [this, idx, waar] (int r)
     {
+        if (r >= 100 && r < 112) { proc.grondtoon.store (r - 100); proc.schaal.store (1); if (onToonsoortVeranderd) onToonsoortVeranderd(); return; }
+        if (r >= 120 && r < 132) { proc.grondtoon.store (r - 120); proc.schaal.store (2); if (onToonsoortVeranderd) onToonsoortVeranderd(); return; }
+        if (r >= 140 && r < 150) { snap = (Snap) (r - 140); if (onSnapVeranderd) onSnapVeranderd(); return; }
+
         switch (r)
         {
             case 1: allesOpToon(); break;
@@ -854,15 +1059,35 @@ void NoteCanvas::toonMenu (int idx, juce::Point<float> waar)
                 bewerkSelectie ([f] (pc::Note& n) { n.formant = f; });
                 break;
             }
+            case 60: case 61: case 62: case 63: case 64:
+            {
+                const float v = (float) (r - 60) * 0.5f;
+                bewerkSelectie ([v] (pc::Note& n) { n.vibrato = v; });
+                break;
+            }
             case 10: knipOp (idx, waar.x); break;
             case 11: selectie = { idx, idx + 1 }; samenvoegen(); break;
             case 12: samenvoegen(); break;
-            case 40: instellingen->zetUitlegVerborgen (false); uitlegWeg = false; repaint(); break;
             case 13: bewerkSelectie ([] (pc::Note& n) { n.outStart = n.startFrame; n.outEnd = n.endFrame; }); break;
+            case 40: instellingen->zetUitlegVerborgen (false); uitlegWeg = false; repaint(); break;
+            case 50: proc.undo(); break;
+            case 51: proc.redo(); break;
+            case 52: kopieerBewerking(); break;
+            case 53: plakBewerking(); break;
+            case 54: dempWissel(); break;
+            case 55: kwantiseerSelectie(); break;
+            case 56: zetGereedschap (gereedschap == Gereedschap::Knip ? Gereedschap::Pitch : Gereedschap::Knip); break;
+            case 57: proc.snapNaarSchaal.store (! proc.snapNaarSchaal.load()); break;
+            case 99: proc.schaal.store (0); if (onToonsoortVeranderd) onToonsoortVeranderd(); break;
+            case 58: if (onExportAudio) onExportAudio(); break;
+            case 59: if (onExportMidi) onExportMidi(); break;
             case 7:
                 bewerkSelectie ([] (pc::Note& n)
                 {
                     n.shift = n.drift = n.formant = n.overgang = 0.0f;
+                    n.gain = n.fadeIn = n.fadeOut = 0.0f;
+                    n.vibrato = 1.0f;
+                    n.gedempt = false;
                     n.outStart = n.startFrame; n.outEnd = n.endFrame;
                 });
                 break;
@@ -972,7 +1197,7 @@ void NoteCanvas::mouseDown (const juce::MouseEvent& e)
         if (e.mods.isCommandDown())
         {
             sleep = Sleep::TijdSelectie;
-            tijdSelectie = { t, t };
+            zetTijdSelectie ({ t, t });
         }
         else
         {
@@ -1052,14 +1277,15 @@ void NoteCanvas::mouseDrag (const juce::MouseEvent& e)
             repaint();
             return;
         case Sleep::Positie:
-            proc.zetAfspeelPositie (juce::jmax (0.0, snapTijd (tijdVoorX (e.position.x), e.mods.isAltDown())));
-            repaint();
-            return;
+            // slepen in de lineaal = een stuk highlighten (net als in de FL-playlist)
+            if (std::abs (dd.x) < 4.0f) return;
+            sleep = Sleep::TijdSelectie;
+            [[fallthrough]];
         case Sleep::TijdSelectie:
         {
             const double t0 = juce::jmax (0.0, snapTijd (tijdVoorX (sleepStart.x), e.mods.isAltDown()));
             const double t1 = juce::jmax (0.0, snapTijd (tijdVoorX (e.position.x), e.mods.isAltDown()));
-            tijdSelectie = { juce::jmin (t0, t1), juce::jmax (t0, t1) };
+            zetTijdSelectie ({ juce::jmin (t0, t1), juce::jmax (t0, t1) });
             selectie.clear();
             for (int i = 0; i < (int) notes.size(); ++i)
                 if (frameTijd (notes[(size_t) i].outEnd) > tijdSelectie.getStart()
@@ -1095,7 +1321,9 @@ void NoteCanvas::mouseDrag (const juce::MouseEvent& e)
             repaint();
             return;
         }
-        default: break;
+        case Sleep::Geen: case Sleep::Pitch: case Sleep::Verplaats:
+        case Sleep::RandLinks: case Sleep::RandRechts: case Sleep::Vak:
+            break;
     }
 
     if (sleep == Sleep::Vak)
@@ -1165,6 +1393,13 @@ void NoteCanvas::mouseDrag (const juce::MouseEvent& e)
 
 void NoteCanvas::mouseUp (const juce::MouseEvent& e)
 {
+    if (sleep == Sleep::TijdSelectie)
+    {
+        if (tijdSelectie.getLength() < 0.02)
+            zetTijdSelectie ({});
+        else
+            proc.zetAfspeelPositie (tijdSelectie.getStart());   // afspelen begint aan het begin van de lus
+    }
     if (sleep == Sleep::ZoomVak)
     {
         if (rubberRect.getWidth() > 8.0f)
@@ -1193,7 +1428,7 @@ void NoteCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 {
     if (e.position.y < linealHoogte)
     {
-        tijdSelectie = {};
+        zetTijdSelectie ({});
         repaint();
         return;
     }
@@ -1231,10 +1466,9 @@ void NoteCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhe
 
 void NoteCanvas::mouseMagnify (const juce::MouseEvent& e, float scale)
 {
-    const double t = tijdVoorX (e.position.x);
-    pxPerSec = juce::jlimit (5.0, 4000.0, pxPerSec * scale);
-    viewStart = juce::jmax (0.0, t - (e.position.x - toetsBreedte) / pxPerSec);
-    repaint();
+    // knijpen op het trackpad = zoomen rond de muis (en de afspeelkop niet meer volgen,
+    // anders springt het beeld tijdens het afspelen/de lus meteen weer terug)
+    zoomRond (scale, e.position.x);
 }
 
 bool NoteCanvas::keyPressed (const juce::KeyPress& k)
@@ -1260,17 +1494,24 @@ bool NoteCanvas::keyPressed (const juce::KeyPress& k)
         if (ch == '2') { zetGereedschap (Gereedschap::Tijd);  return true; }
         if (ch == '3') { zetGereedschap (Gereedschap::Knip);  return true; }
         if (ch == 'j' || ch == 'J') { samenvoegen(); return true; }
+        if (ch == 'q' || ch == 'Q') { kwantiseerSelectie(); return true; }
+        if (ch == 'c' || ch == 'C') { zetGereedschap (gereedschap == Gereedschap::Knip ? Gereedschap::Pitch : Gereedschap::Knip); return true; }
     }
     if (k.getKeyCode() == juce::KeyPress::upKey)   { verschuifSelectie (mods.isAltDown() ? 0.1f : 1.0f);  return true; }
     if (k.getKeyCode() == juce::KeyPress::downKey) { verschuifSelectie (mods.isAltDown() ? -0.1f : -1.0f); return true; }
     if (k.getKeyCode() == juce::KeyPress::deleteKey || k.getKeyCode() == juce::KeyPress::backspaceKey)
     {
-        if (! selectie.empty())
-            bewerkSelectie ([] (pc::Note& n)
-            {
-                n.shift = n.drift = n.formant = n.overgang = 0.0f;
-                n.outStart = n.startFrame; n.outEnd = n.endFrame;
-            });
+        dempWissel();   // "verwijderen": de noot klinkt niet meer (nog een keer = weer terug)
+        return true;
+    }
+    if (mods.isCommandDown() && ! mods.isShiftDown() && (k.getKeyCode() == 'C' || k.getKeyCode() == 'c'))
+    {
+        kopieerBewerking();
+        return true;
+    }
+    if (mods.isCommandDown() && ! mods.isShiftDown() && (k.getKeyCode() == 'V' || k.getKeyCode() == 'v'))
+    {
+        plakBewerking();
         return true;
     }
     if (k.getKeyCode() == juce::KeyPress::pageUpKey || k.getKeyCode() == juce::KeyPress::pageDownKey)
@@ -1312,8 +1553,9 @@ bool NoteCanvas::keyPressed (const juce::KeyPress& k)
         }
         return true;
     }
-    // Spatiebalk: in FL is die van FL zelf (play/stop van je project). Alleen in de losse
-    // app (zonder FL) bedient hij het afspelen in OGV Pitch.
+    // Spatiebalk: FL pakt die altijd zelf (ook als de plugin hem opvangt), dus in FL laten we
+    // hem aan FL; OGV Pitch volgt dan FL (een ingesleept bestand speelt vanaf de eigen marker).
+    // Zelf óók afspelen gaf twee dingen tegelijk. Alleen in de losse app bedient hij ▶ Afspelen.
     if (k.getKeyCode() == juce::KeyPress::spaceKey)
     {
         if (proc.wrapperType != juce::AudioProcessor::wrapperType_Standalone)
@@ -1321,6 +1563,6 @@ bool NoteCanvas::keyPressed (const juce::KeyPress& k)
         if (proc.isAanHetAfspelen()) proc.stopAfspelen(); else proc.startAfspelen();
         return true;
     }
-    if (k.getKeyCode() == juce::KeyPress::escapeKey) { selecteer (-1, false); tijdSelectie = {}; repaint(); return true; }
+    if (k.getKeyCode() == juce::KeyPress::escapeKey) { selecteer (-1, false); zetTijdSelectie ({}); repaint(); return true; }
     return false;
 }

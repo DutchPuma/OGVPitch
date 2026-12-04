@@ -1,4 +1,4 @@
-// Toonvorm — kleuren en look. Eigen stijl: diep nachtblauw, mint en amber.
+// OGV Pitch — kleuren en look. Eigen stijl: diep nachtblauw, mint en amber.
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -33,10 +33,10 @@ inline bool isZwarteToets (int midi)
     return p == 1 || p == 3 || p == 6 || p == 8 || p == 10;
 }
 
-class ToonvormLook : public juce::LookAndFeel_V4
+class OGVPitchLook : public juce::LookAndFeel_V4
 {
 public:
-    ToonvormLook()
+    OGVPitchLook()
     {
         setColour (juce::ResizableWindow::backgroundColourId, kleur::achtergrond);
         setColour (juce::TextButton::buttonColourId, kleur::paneelLicht);

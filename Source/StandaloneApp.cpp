@@ -85,7 +85,7 @@ private:
         const auto bestanden = bestandenUit (commandLine);
         if (bestanden.isEmpty() || venster == nullptr) return;
 
-        if (auto* proc = dynamic_cast<ToonvormProcessor*> (venster->getAudioProcessor()))
+        if (auto* proc = dynamic_cast<OGVPitchProcessor*> (venster->getAudioProcessor()))
         {
             juce::String fout;
             if (! proc->laadBestand (juce::File (bestanden[0]), fout))

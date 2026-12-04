@@ -32,6 +32,20 @@ automatisch weg, zodat je hem niet dubbel ziet.
 Zoek in FL Studio opnieuw naar plugins (**Options → Manage plugins → Find installed plugins**)
 en zet een sterretje bij **OGV Pitch**.
 
+### Opnieuw bouwen terwijl FL Studio open staat
+
+FL houdt een geladen plugin vast tot FL sluit, dus een nieuwe versie zie je pas na een
+herstart van FL. `build.sh` regelt dat zelf:
+
+1. Draait FL Studio, dan vraagt het script FL om af te sluiten. FL vraagt zelf of je je
+   project wilt opslaan: kies **Ja**.
+2. De plugin wordt gebouwd.
+3. FL Studio gaat weer open, met het project dat je net hebt opgeslagen. Ook als het bouwen
+   mislukt gaat FL weer open (dan met de oude versie).
+
+Druk je in FL op **Annuleren**, dan wacht het script maximaal 3 minuten en stopt dan zonder
+te bouwen. Wil je FL met rust laten? Gebruik dan `bash build.sh --zonder-fl`.
+
 ## Gebruiken in FL Studio
 
 ### Manier 1: vanaf je playlist (aanbevolen)
@@ -60,7 +74,7 @@ Goed om te weten:
    in het OGV Pitch-venster, of klik op **Openen**.
 2. Bewerk, en luister met **▶ Afspelen**. Klik in de tijdbalk
    bovenaan om te kiezen waar het afspelen begint.
-3. Pak de mint knop **Sleep naar FL** vast en sleep hem naar je playlist. Dan staat de
+3. Pak de **golfvorm** (naast **Export naar playlist**, bovenste balk) vast en sleep hem naar je playlist. Dan staat de
    bewerkte zang erin als nieuwe clip.
 
 > Waarom kan ik een clip niet rechtstreeks uit de playlist in OGV Pitch slepen?
@@ -86,7 +100,19 @@ instellen, zodat FL hem opent met de sample van je clip:
    Is de sample geen WAV of AIFF, dan komt er een nieuw WAV-bestand naast te staan, dat je
    in je playlist sleept.
 
-### Gereedschappen (tweede balk)
+### De vier menubalken
+
+Alle knoppen staan op een **vaste plek**: ze verspringen niet als je het venster groter of
+kleiner maakt.
+
+| Balk | Wat erin staat |
+|---|---|
+| **1 — bestand en export** | Opnemen, Openen, Opslaan, **Export naar playlist** + de golfvorm, MIDI, statusregel |
+| **2 — toonsoort en bewerken** | Schaal, grondtoon, Op toon, Auto + Sterkte, Snap, Samenvoegen, Ongedaan/Opnieuw, Passend, Wissen |
+| **3 — gereedschap** | Afspelen, Pitch/Tijd/Knip, de schuiven (Rechttrekken, Overgang, Formant, Vibrato) |
+| **4 — volume en macro** | Volume, Fade in, Fade uit per noot, en de Macro (Op toon %, Drift %) |
+
+### Gereedschappen (derde balk)
 
 | Knop | Toets | Wat het doet |
 |---|---|---|
@@ -94,19 +120,54 @@ instellen, zodat FL hem opent met de sample van je clip:
 | **Tijd** | 2 | Een noot in het midden pakken = verplaatsen in de tijd. Een **rand** pakken = langer of korter maken. Een noot die er direct tegenaan zit rekt mee. |
 | **Knip** | 3 | Klik in een noot om hem op die plek in tweeën te knippen. |
 
+### Auto-correctie
+
+Klik op **Auto** (bovenin, naast Op toon). OGV Pitch doet dan in één keer:
+
+1. **Toonsoort herkennen** uit je zang (lange noten tellen zwaarder) en die invullen bij
+   Schaal en Grondtoon. In de statusregel zie je welke het is. Twijfelt hij, dan staat er
+   "check even" bij.
+2. **Elke noot op de goede toon zetten** in die toonsoort.
+3. **Een beetje rechttrekken**, net zoveel als past bij de Sterkte.
+
+Met de schuif **Sterkte** kies je hoe hard hij corrigeert. Schuiven past het meteen aan:
+- **~40 %**: subtiel. Noten schuiven een stuk richting de toon en vibrato blijft.
+- **~70 %** (standaard): natuurlijk, maar strak op toon.
+- **100 %**: hard, zonder wiebelen (de "robot-sound").
+
+Werkt op de **selectie**, of op alles als er niets geselecteerd is. Ongedaan maken (Cmd+Z)
+werkt gewoon. Kiest hij ergens de verkeerde toon, versleep die noot dan zelf. Klopt de
+toonsoort niet, kies dan zelf de goede bij Schaal en Grondtoon en schuif even aan Sterkte.
+
 ### Tijdlijn (werkt zoals de FL-playlist)
 
 | Wat | Hoe |
 |---|---|
 | Maten en tellen | De lineaal telt in **maten (1, 2, 3 ...)** op het tempo van je project, net als FL. Het raster toont maten, tellen en stappen. |
-| Positie kiezen | **Klik of sleep in de lineaal**: het mint driehoekje is waar ▶ Afspelen begint. **Home** = naar het begin, **End** = naar de laatste noot. |
-| Tijdselectie | **Cmd + slepen in de lineaal**: alle noten in dat stuk worden geselecteerd. Dubbelklik in de lineaal of **Esc** haalt hem weg. |
+| Positie kiezen | **Klik in de lineaal**: het mint driehoekje is waar ▶ Afspelen begint. **Home** = naar het begin, **End** = naar de laatste noot. |
+| Stuk highlighten (lus) | **Slepen in de lineaal**, net als in de FL-playlist. Zie hieronder. Dubbelklik in de lineaal of **Esc** haalt hem weg. |
 | Zoomen | **Cmd + scrollen** (rond de muis), **Page Up / Page Down**, of knijpen op het trackpad |
 | Zoomen op een vak | **Cmd + rechts slepen**. Cmd + rechtsklik zonder slepen = terug naar de vorige zoom. |
 | Zoomen op de selectie | **Shift + Z** |
+
+#### Een stuk highlighten: lus en fragment exporteren
+
+Sleep in de lineaal over het stuk dat je wilt. Het wordt mint gekleurd, met haakjes aan de
+randen, en de noten in dat stuk worden geselecteerd. Dan:
+
+- **Afspelen herhaalt alleen dat stuk** (een lus), met ▶ Afspelen en ook als FL afspeelt met
+  een ingesleept bestand. Het afspelen begint aan het begin van de lus.
+- **De golfvorm bovenin laat alleen dat stuk zien**, in oranje met "LUS x s" erbij.
+- **Slepen naar je playlist geeft alleen dat fragment** (een bestand "fragment" in
+  Muziek → OGV Pitch). Handig voor losse adlibs of één zin. Laat het los waar je het hebben wilt.
+- Dubbelklik in de lineaal of **Esc**: lus weg, alles weer de hele zang.
+
+Zang die je vanaf de playlist hebt opgenomen speelt in FL mee op de plek van FL zelf. Daar
+kan OGV Pitch FL niet laten herhalen: gebruik dan ▶ Afspelen om de lus te horen, of de
+loop van FL zelf.
 | Schuifbalk bovenaan | Sleep de greep om te scrollen, sleep een **rand** om te zoomen, en klik ernaast om ernaartoe te springen. Je ziet er al je noten klein in. |
 | Schuiven | Scrollen = omhoog/omlaag, **Shift + scrollen** = links/rechts, **middelste muisknop slepen** = alle kanten op |
-| Snap | Keuzemenu in de tweede balk: uit, stap (1/16), halve tel, tel of maat. Geldt voor verplaatsen, oprekken, knippen en de positie. **Option (Alt)** ingedrukt = tijdelijk vrij. |
+| Snap | Keuzemenu in de middelste balk: uit, stap (1/16), halve tel, tel of maat. Geldt voor verplaatsen, oprekken, knippen en de positie. **Option (Alt)** ingedrukt = tijdelijk vrij. |
 
 Een plugin kan de afspeelpositie van FL zelf niet verzetten. Klikken in de lineaal kiest
 dus waar **▶ Afspelen in OGV Pitch** begint. Net als in FL springt de marker na het stoppen
@@ -122,26 +183,54 @@ noot selecteert, laten de schuiven de waarde van die noot zien.
 | **Rechttrekken** | Vibrato en uitschieters binnen de noot rechttrekken (0–100 %) |
 | **Overgang** | Hoe lang de toon vanaf de vorige noot glijdt (0 = natuurlijk, tot 400 ms). In de noot zie je een mint wigje. |
 | **Formant** | Klankkleur: min = donkerder en voller, plus = lichter en jonger. De toon blijft hetzelfde. Dubbelklik zet hem terug op 0. |
+| **Vibrato** | Hoeveel vibrato er blijft: 0 % = weg, 100 % = zoals gezongen, 200 % = dubbel zo veel. Dubbelklik zet hem terug op 100 %. |
+
+| **Volume** | Volume van de noot, −24 tot +12 dB (0 = zoals gezongen). In de noot staat dan bv. "−6.0 dB". Dubbelklik = 0. |
+| **Fade in / Fade uit** | De noot zacht laten beginnen of uitklinken (0–2000 ms). |
+
+### Macro (vierde balk)
+
+Zoals de "Correct Pitch"-macro in Melodyne, met twee losse knoppen. Gebruikt de toonsoort
+uit de tweede balk en werkt op de selectie (of alles):
+
+- **Op toon**: hoeveel het midden van elke noot naar de juiste toon gaat. 0 % = zoals
+  gezongen, 100 % = precies op toon.
+- **Drift**: hoeveel het langzame wiebelen binnen de noot wordt rechtgetrokken. Vibrato
+  blijft (dat regel je met de Vibrato-schuif).
+
+Schuiven past het meteen toe en gaat steeds uit van wat er gezongen is, dus 50 % na 100 %
+is gewoon 50 %. Verschil met **Auto**: Auto doet beide met één knop; de macro laat je ze
+apart kiezen.
+
+Verschil met Rechttrekken: **Rechttrekken** haalt alles weg wat de toon laat zweven (ook langzaam
+afzakken), **Vibrato** werkt alleen op het snelle trillen en kan het ook groter maken.
 
 ### Klaar? Sleep het resultaat in je playlist
 
-Pak de mint knop **Sleep naar FL** (rechts in de tweede balk) vast en laat hem los in je
-playlist. Dan staat de bewerkte zang erin als nieuwe clip.
+In de bovenste balk staat **Export naar playlist** met daarnaast een **mini-golfvorm** van je
+getunede zang. Pak de golfvorm (of de knop) vast en laat hem los in je playlist. Dan staat de
+bewerkte zang erin als nieuwe clip. Klik je er alleen op, dan knippert de golfvorm om te laten
+zien wat je moet slepen. Een plugin kan zelf niets in de playlist van FL zetten, slepen is dus
+de snelste weg.
 
 - Opgenomen vanaf je playlist? Het bestand begint bij het **begin van je nummer**. Laat het dus
   los bij **maat 1**, dan valt alles precies op de goede plek.
 - Ingesleept bestand? Dan begint het waar het originele bestand begon.
 - Elke keer slepen maakt een **nieuw** bestand in **Muziek → OGV Pitch**, zodat FL het altijd
-  terugvindt. Klikken op de knop = zelf kiezen waar je het opslaat.
+  terugvindt. Zelf kiezen waar je het opslaat: rechtermuisklik in het notenscherm →
+  **Exporteer als audio**.
 - **MIDI** werkt hetzelfde, maar dan met de melodie als noten.
 
 ### Spatiebalk
 
-De **spatiebalk is van FL**: die speelt je project af, ook als OGV Pitch open staat. OGV Pitch
-doet er zelf niets mee, zodat één toets nooit twee dingen tegelijk doet. Wil je alleen de
-bewerkte zang horen, gebruik dan **▶ Afspelen**. Druk je daarna op play in FL, dan stopt
-▶ Afspelen vanzelf. (In de losse OGV Pitch-app, zonder FL, werkt de spatiebalk wel voor
-▶ Afspelen.)
+De **spatiebalk is van FL**. FL pakt hem altijd zelf, ook als het OGV Pitch-venster voorop
+staat; een plugin kan dat niet tegenhouden. OGV Pitch volgt dan FL. Een **ingesleept bestand**
+speelt mee vanaf de marker in OGV Pitch (klik in de lineaal om die te verzetten) en speelt gewoon
+door, ook als FL op **PAT** staat en het patroon steeds opnieuw begint.
+
+Wil je alleen de bewerkte zang horen, zonder dat FL meeloopt, gebruik dan **▶ Afspelen** in
+OGV Pitch. Druk je daarna op play in FL, dan stopt ▶ Afspelen vanzelf. (In de losse OGV
+Pitch-app, zonder FL, bedient de spatiebalk wel ▶ Afspelen.)
 
 ### Uitleg-vak uitzetten
 
@@ -154,8 +243,9 @@ notenscherm en kies **Uitleg weer tonen**.
 ### Venster vrij schalen
 
 Sleep aan de **hoek rechtsonder** (of aan de rand van het FL-venster) om OGV Pitch zo groot of
-klein te maken als je wilt, tot 560 × 380. Maak je hem smaller, dan schuiven de knoppen
-vanzelf door naar een extra rij. Is hij laag, dan wordt de live-strook kleiner of verdwijnt
+klein te maken als je wilt, tot 560 × 440. De knoppen blijven op hun plek staan. Is het venster
+smaller dan de balken (ongeveer 1300 breed), dan verschijnt er onder de balken een
+schuifbalkje en schuif je ze opzij (of veeg je met twee vingers). Is hij laag, dan wordt de live-strook kleiner of verdwijnt
 hij. Het formaat wordt per project onthouden.
 
 ### Overige bediening
@@ -164,13 +254,41 @@ hij. Het formaat wordt per project onthouden.
 |---|---|
 | Alles (of de selectie) op toon | Knop **Op toon** |
 | Noten samenvoegen | Selecteer ze en druk op **Samenvoegen** (of **J**) |
-| Meer opties (octaaf, overgang, formant, knippen, timing terugzetten) | **Rechtermuisklik** op een noot |
+| Meer opties | **Rechtermuisklik** op een noot (zie hieronder) |
 | Meerdere noten kiezen | Shift-klik, of een vak trekken over lege ruimte |
 | Alles selecteren | Cmd+A |
 | Per halve toon / per 10 cent | Pijltjes ↑↓ / Option+↑↓ |
-| Alles van een noot terug naar origineel | Backspace |
+| Noot dempen / weer laten klinken | Backspace of Delete |
+| Bewerking kopiëren / plakken | Cmd+C / Cmd+V |
+| Tijd kwantiseren (op het raster) | Q |
+| Knipmodus aan/uit | C |
 | Ongedaan maken / opnieuw | Cmd+Z / Cmd+Shift+Z |
 | Hoogte zoomen | Option + scrollen |
+
+### Rechtermuisklik-menu
+
+Werkt op de geselecteerde noten, of op alles als niets geselecteerd is.
+
+| Optie | Wat het doet |
+|---|---|
+| **Ongedaan maken / Opnieuw** | Zelfde als Cmd+Z / Cmd+Shift+Z |
+| **Bewerking kopiëren / plakken** | Neemt de instellingen van een noot over (rechttrekken, vibrato, formant, overgang, gedempt, en of hij op toon stond) en zet ze op andere noten |
+| **Dempen** | De noot klinkt niet meer, maar blijft grijs doorgestreept staan. Nog een keer = weer terug |
+| **Tijd kwantiseren** | Zet het begin van de noten op het raster van **Snap** (staat Snap uit, dan op 1/16). De lengte blijft hetzelfde |
+| **Op toon trekken** | Zelfde als de knop Op toon |
+| **Wiebelen (toon)** | Niet / half / helemaal rechttrekken |
+| **Vibrato** | 0 %, 50 %, 100 %, 150 % of 200 % |
+| **Overgang / Formant / Octaaf** | Snelle standaardwaarden |
+| **Knipmodus** | Wisselt naar het knipgereedschap (of terug) |
+| **Knip hier / Samenvoegen / Timing terugzetten** | Noten knippen, samenvoegen, of de tijdbewerking ongedaan maken |
+| **Vastklikken aan toonsoort** | Aan: noten klikken alleen vast op tonen uit de toonsoort. Uit: op elke halve toon |
+| **Toonsoort** | Kies Majeur of Mineur en de grondtoon, of Chromatisch |
+| **Snap (raster)** | Zelfde als de snap-keuze in de balk |
+| **Exporteer als audio / MIDI** | Opslaan om in je playlist of piano roll te zetten (slepen met de golfvorm of **MIDI** kan ook) |
+| **Alles terug naar origineel** | Alle bewerkingen van de noot weg |
+
+Een plugin kan in FL niet zelf iets in de playlist, de piano roll of het klembord van FL zetten.
+Daarom gaat dat via exporteren of slepen.
 
 Kies bovenin de **schaal** (Majeur/Mineur) en de **grondtoon** van je beat. Dan klikken
 noten alleen vast op tonen die in de toonsoort passen. Bij **Chromatisch** klikken ze
@@ -197,7 +315,16 @@ Notennamen volgen FL Studio: MIDI 60 = C5.
   opgenomen is.
 - Werkt voor **één stem tegelijk** (lead, adlib, enz.), niet voor akkoorden of een hele mix.
 - Maximaal 10 minuten per OGV Pitch.
-- Een ingesleept bestand wordt omgezet naar mono, op de sample rate van FL.
+- **Stereo blijft stereo.** Links en rechts worden met precies dezelfde pitch-markers bewerkt,
+  dus het stereobeeld (panning, stereo-galm, dubbels) blijft zoals het was.
+- Een ingesleept bestand met een andere sample rate dan FL wordt netjes omgezet (zonder
+  aliasing of doffe hoogte). **Opslaan** schrijft het terug op de sample rate en met het aantal
+  kanalen van het origineel.
+- Heb je maar een stuk van je nummer laten meespelen bij het opnemen? Dan klinkt de rest
+  gewoon zoals hij binnenkomt (die wordt niet stil gemaakt).
+- Bewerk je terwijl het afspeelt, dan vloeit de nieuwe versie zacht in (geen tik).
+- Exporteren (slepen naar FL) gebeurt in **32-bit float**: een noot die na het verschuiven
+  boven 0 dB uitkomt wordt niet afgekapt.
 - Verander je de sample rate van FL na het opnemen, dan speelt OGV Pitch het origineel af
   tot je hem terugzet.
 
@@ -211,15 +338,73 @@ Notennamen volgen FL Studio: MIDI 60 = C5.
 | `Source/LivePitchStrip.h` | De live pitch-grafiek. |
 | `Source/Theme.h` | Kleuren en look. |
 | `tests/core_test.cpp` | Test van de rekenkern met een nagemaakte stem. |
+| `tests/harness.cpp` | Test van de hele plugin zonder FL: meet toonhoogte, volume en klankkleur t.o.v. een "echt gezongen" ideaal, stereo, sample rate, opslaan, tikken, transport, lus en zoomen. Bouwen met `tests/bouw_harness.sh` (Linux). |
 
-De test draaien:
+De test van de rekenkern draaien:
 
 ```bash
 g++ -O2 -std=c++17 tests/core_test.cpp Source/PitchCore.cpp -o /tmp/toonvorm_test && /tmp/toonvorm_test
 ```
 
+#### Gemeten geluidskwaliteit (test-harnas)
+
+| Wat | Resultaat |
+|---|---|
+| Toonhoogte na verschuiven (-12 t/m +12 halve tonen) | binnen 0,1 cent |
+| Klankkleur t.o.v. dezelfde stem echt op die toon gezongen | 0 – 2,7 dB spectraal verschil |
+| Formant ±3 t.o.v. een stem met echt verschoven formanten | 0,4 – 2,2 dB (zonder bewerking: 2 – 6 dB) |
+| Vibrato na verschuiven | diepte binnen ~1,5 cent van het ideaal |
+| Onbewerkte stukken | bit-voor-bit het origineel |
+| Stereobeeld na verschuiven | 120 dB scheiding (blijft exact) |
+| Sample rate omzetten (48 → 44,1 kHz) | aliasing -96 dB, hoogte vlak tot ~20 kHz |
+| Opslaan in het origineel (48 kHz in 44,1 kHz-project) | 107 dB signaal/verschil (tot 19 kHz) |
+| Bewerken tijdens afspelen | geen tik (was 25× te hoog) |
+| **Echte zang** (3 acapella's, R&B/pop, elk ~4 min) | |
+| Volume na verschuiven (−7 t/m +7) | binnen 0,2 dB van het origineel (was tot −3 dB) |
+| Toonhoogte na verschuiven | mediaan 2,5–3,5 cent: even goed als de meetnauwkeurigheid zelf |
+| Adem en s-klanken buiten noten | ongemoeid (niveau ±0,05 dB) |
+| Tikken | geen (1,01–1,03× het origineel) |
+| Analyse van 4 minuten zang | blijft niet hangen; ~18 s op een trage testcomputer |
+| Zachte uitklinkers (bv. Whitney, 0:39) | worden nu meegenomen (stiltegrens −40 dB onder de luidste plek, was −28 dB) |
+| **Adem en s-klanken binnen een noot** | |
+| Hese stem, adem die niet meepulseert | blijft adem: "zoem" 0,00–0,03 (zonder scheiding 0,29–0,62); klankkleur 1,2–1,9 dB van ideaal (was 1,8–2,6) |
+| Adem die op de stembanden meepulseert (echte zang) | pulseert mee op de nieuwe toon (0,69/0,74), niet op de oude (0,00) |
+| **Meerdere stemmen** (Dru Hill, groep) | sprongen van een octaaf tussen aansluitende noten: 37 → 25 |
+| Render van een hele song (272 s, stereo), eerste keer | ~5 s; daarna ~1,5 s (de scheiding wordt bewaard) |
+
+Hoge noten (boven ~400 Hz) een flink stuk verschuiven blijft lastiger: zo'n stem "vertelt"
+maar om de paar honderd Hz iets over zijn klankkleur, dus dat volume kan een paar dB afwijken.
+Dat geldt voor elke pitch-editor die de klankkleur bewaart.
+
+#### Adem en s-klanken binnen een noot
+
+Een noot is niet alleen toon: er zit adem in, en soms een "s" of "f" midden in. Als je die
+mee door PSOLA haalt, gaat adem zoemen op de toon en schuift een "s" mee. OGV Pitch haalt
+daarom per stukje van 46 ms de toon uit het spectrum (alles wat bij k × de grondtoon duidelijk
+boven de ruis uitsteekt) en laat de ruis staan. Maar echte adem wordt door de stembanden in
+pulsjes geknipt (één per trilling); die moet juist **mee** met de nieuwe toon, anders pulseert
+het hoog nog op de oude toon. Dat wordt per stukje gemeten: pulserende ruis gaat mee, de rest
+(een "s", fluisteradem) blijft ongemoeid.
+
+Gemeten op Whitney (−5): het hoog (5–10 kHz) pulseert op de nieuwe toon 0,34 en op de oude
+0,02. Ter vergelijking: zonder scheiding 0,36 / 0,00, Melodyne 0,18 / 0,02.
+
+#### Vergelijking met Melodyne (Whitney 0:30–1:15, −5 halve tonen)
+
+Zelfde metingen op beide uitkomsten:
+
+| | OGV Pitch | Melodyne 5 |
+|---|---|---|
+| Toonhoogte, mediaan / 99 % | 2,3 / 30,7 cent | 1,9 / 69,7 cent |
+| Klankkleur t.o.v. origineel (formanten) | 2,4 dB | 4,4 dB |
+| Hoog 12–20 kHz | −0,8 dB | −15 dB |
+| Volumeschommeling (p90–p10) | 0,9 dB | 1,0 dB |
+
+Wat cijfers niet vangen (hoe natuurlijk het klinkt) moet je met je oren beslissen.
+
 ### Ideeën voor een volgende versie
 
-- Volume per noot
+- Heel hese/fluisterende zang wordt nog niet als toon herkend (een kunstmatige hese stem met
+  veel adem gaf 0 noten): de toonherkenning ruisbestendiger maken
 - Meerdere noten tegelijk verplaatsen in de tijd (nu één tegelijk)
 - Een **ARA**-versie, zodat FL de audio direct doorgeeft en "opnemen" niet meer nodig is

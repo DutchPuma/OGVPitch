@@ -25,6 +25,9 @@ struct Reso {
 
 // stem: lijst van (midi, duur s, vibrato-diepte halve tonen); midi<0 = stilte
 std::vector<float> maakStem (const std::vector<std::array<double,3>>& delen)
+// Vaste teststem voor de bestaande tests: formanten 700/1220/2600 met gewichten
+// 0,6/0,3. Dat is precies waar Henv/envErr op zijn gekalibreerd, dus deze blijft los
+// van maakToon hieronder, dat juist andere formanten en gewichten nodig heeft.
 {
     std::vector<float> out;
     Reso f1 (700, 90), f2 (1220, 110), f3 (2600, 160);
@@ -79,6 +82,90 @@ float medianPitch (const pc::Analysis& a, int f0, int f1)
     if (v.empty()) return -1;
     std::sort (v.begin(), v.end());
     return v[v.size() / 2];
+}
+
+// --- octaaf-regressies ------------------------------------------------------
+// Toon met eigen formanten. F1 op 2 x f0 is precies de situatie waarin een
+// klassieke YIN-detector ("eerste dip onder een drempel") een octaaf te hoog gaat.
+// Met glijdtNaar schuift het LAATSTE segment van zijn eigen toon naar die waarde.
+// (Bewust niet alle segmenten: anders zou een tweedelig loopje stilletjes naar één
+// toon toe glijden.)
+std::vector<float> maakToon (const std::vector<std::array<double,3>>& delen,
+                             double ff1, double ff2, double ff3, double glijdtNaar = -1.0)
+{
+    std::vector<float> out;
+    Reso f1 (ff1, 90), f2 (ff2, 110), f3 (ff3, 160);
+    double phase = 0; std::mt19937 rng (4); std::normal_distribution<double> nz (0, 1);
+    for (size_t seg = 0; seg < delen.size(); ++seg)
+    {
+        const auto& d = delen[seg];
+        const int n = (int) (d[1] * SR);
+        const bool laatste = seg + 1 == delen.size();
+        const double doel = (glijdtNaar >= 0.0 && laatste) ? glijdtNaar : d[0];
+        for (int i = 0; i < n; ++i)
+        {
+            double x = 0;
+            if (d[0] > 0)
+            {
+                const double t = i / SR;
+                const double midi = d[0] + (doel - d[0]) * ((double) i / n)
+                                    + d[2] * std::sin (2 * M_PI * 5.5 * t);
+                const double f = 440 * std::pow (2, (midi - 69) / 12);
+                phase += f / SR;
+                if (phase >= 1) { phase -= 1; x = 1; }
+                x += 0.002 * nz (rng);
+            }
+            else x = 0.0005 * nz (rng);
+            out.push_back ((float) (f1.p (x) + 0.55 * f2.p (x) + 0.25 * f3.p (x)));
+        }
+    }
+    float mx = 0; for (float v : out) mx = std::max (mx, std::abs (v));
+    for (float& v : out) v = v / mx * 0.5f;
+    return out;
+}
+
+// Onafhankelijke toonhoogtemeting: de KORTSTE periode met een periodiciteit van
+// minstens 0,99. Een octaafverschuiving valt daarmee op (dan is de halve periode
+// immers ook periodiek), terwijl een gewone autocorrelatie-piek dat niet ziet.
+// De piek wordt met een parabool verfijnd: één sample is bij A4 al ~17 cent, en
+// zonder die verfijning zou een correctie van 35 cent onzichtbaar blijven.
+// De 0,99-drempel heeft ruimte nodig: bij een signaal met een sterke tweede
+// harmonische is rho(T) ~0,999 en rho(T/2) ~0,95. Komt T/2 boven 0,99, dan meldt
+// deze meter het octaaf -- dat is dan ook echt de kortste periode van het signaal.
+float meetPeriode (const std::vector<float>& x, int van, int len)
+{
+    if (van < 0 || len < 1024 || van + len > (int) x.size()) return 0.0f;
+    double mean = 0; for (int i = 0; i < len; ++i) mean += x[(size_t) (van + i)];
+    mean /= len;
+    std::vector<double> d ((size_t) len);
+    for (int i = 0; i < len; ++i) d[(size_t) i] = x[(size_t) (van + i)] - mean;
+
+    auto rho = [&] (int lag) -> double
+    {
+        double s = 0, e1 = 0, e2 = 0;
+        for (int i = 0; i + lag < len; ++i)
+        {
+            s += d[(size_t) i] * d[(size_t) (i + lag)];
+            e1 += d[(size_t) i] * d[(size_t) i];
+            e2 += d[(size_t) (i + lag)] * d[(size_t) (i + lag)];
+        }
+        return (e1 > 1e-9 && e2 > 1e-9) ? s / std::sqrt (e1 * e2) : 0.0;
+    };
+
+    const int lo = (int) (SR / 1400.0), hi = (int) (SR / 60.0);
+    for (int lag = lo; lag <= hi; ++lag)
+    {
+        if (rho (lag) < 0.99) continue;
+        double tau = lag;
+        if (lag > lo && lag + 1 <= hi)
+        {
+            const double a = rho (lag - 1), b = rho (lag), c = rho (lag + 1);
+            const double den = a - 2.0 * b + c;
+            if (den < -1e-12) tau = lag + std::clamp (0.5 * (a - c) / den, -0.5, 0.5);
+        }
+        return (float) (SR / tau);
+    }
+    return 0.0f;
 }
 
 int main()
@@ -241,10 +328,10 @@ int main()
                 auto kaart = pc::bouwTijdKaart (t2, nf);
                 auto y = pc::render (st.data(), (int) st.size(), an, r, nullptr, &kaart);
                 auto b = pc::analyse (y.data(), (int) y.size(), SR, 256);
-                int c = 0, eind = -1;
+                int c = 0;
                 for (int f = (int) t2[0].outStart; f < nf; ++f)
                 {
-                    if (b.isVoiced (f) && std::abs (b.midi (f) - 60.0f) < 0.4f) { ++c; eind = f; }
+                    if (b.isVoiced (f) && std::abs (b.midi (f) - 60.0f) < 0.4f) ++c;
                     else if (b.isVoiced (f) && std::abs (b.midi (f) - 64.0f) < 0.4f) break;
                 }
                 std::printf ("   C klinkt nu %.3f s (was %.3f s)\n", c / fps, len0 / fps);
@@ -289,6 +376,218 @@ int main()
         }
     }
 
+    // meetfouten opruimen: octaaffouten en losse uitschieters
+    {
+        auto st = maakStem ({ {60.0, 1.0, 0.1} });
+        pc::Analyser an (SR, 256);
+        an.process (st.data(), (int) st.size(), false);   // nog niet opgeschoond
+        auto a2 = an.result;
+        const int nf = (int) a2.frames.size();
+        int gezet = 0;
+        for (int i = 20; i < nf - 20; i += 23)
+        {
+            if (! a2.isVoiced (i)) continue;
+            a2.frames[(size_t) i].f0 *= (gezet % 2 ? 2.0f : 0.5f);              // octaaffout
+            if (a2.isVoiced (i + 5)) a2.frames[(size_t) i + 5].f0 *= 1.6f;     // uitschieter (+8 halve tonen)
+            ++gezet;
+        }
+        pc::schoonOp (a2);
+        int slecht = 0;
+        for (int i = 0; i < nf; ++i)
+            if (a2.isVoiced (i) && std::abs (a2.midi (i) - 60.0f) > 1.0f) ++slecht;
+        CHECK (gezet > 5 && slecht == 0, "%d nep-fouten opgeruimd, %d uitschieters over", gezet * 2, slecht);
+        auto nn = pc::segmenteer (a2);
+        CHECK (nn.size() == 1, "na opruimen nog steeds 1 noot (%zu)", nn.size());
+    }
+
+    // auto-correctie: melodie in A mineur, een paar noten vals
+    {
+        auto st = maakStem ({ {57.3, 0.5, 0.15}, {-1, 0.08, 0}, {60.0, 0.3, 0}, {-1, 0.08, 0}, {63.6, 0.3, 0},
+                              {-1, 0.08, 0}, {62.0, 0.3, 0}, {-1, 0.08, 0}, {59.0, 0.3, 0}, {-1, 0.08, 0},
+                              {56.6, 0.6, 0.15}, {-1, 0.08, 0}, {55.0, 0.3, 0}, {-1, 0.08, 0}, {57.0, 0.6, 0.1}, {-1, 0.2, 0} });
+        auto an = pc::analyse (st.data(), (int) st.size(), SR, 256);
+        auto nn = pc::segmenteer (an);
+        auto ts = pc::herkenToonsoort (nn);
+        const char* namen[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
+        std::printf ("   %zu noten, herkend: %s %s (zekerheid %.2f)\n", nn.size(), namen[ts.grondtoon], ts.mineur ? "mineur" : "majeur", ts.zekerheid);
+        CHECK ((ts.grondtoon == 9 && ts.mineur) || (ts.grondtoon == 0 && ! ts.mineur), "toonsoort A mineur (of C majeur, dezelfde tonen)");
+        CHECK (ts.grondtoon == 9 && ts.mineur, "precies A mineur");
+
+        auto vol = nn;
+        pc::autoCorrectie (vol, ts.grondtoon, ts.mineur ? 2 : 1, 1.0f);
+        bool allesOpSchaal = true;
+        for (auto& n : vol)
+        {
+            const float d = n.target();
+            const int pcl = ((((int) std::lround (d)) - 9) % 12 + 12) % 12;
+            const bool inAmin = pcl == 0 || pcl == 2 || pcl == 3 || pcl == 5 || pcl == 7 || pcl == 8 || pcl == 10;
+            if (std::abs (d - std::round (d)) > 0.01f || ! inAmin) allesOpSchaal = false;
+        }
+        CHECK (allesOpSchaal, "sterkte 100%%: alle noten precies op een toon uit A mineur");
+
+        auto zacht = nn;
+        pc::autoCorrectie (zacht, ts.grondtoon, ts.mineur ? 2 : 1, 0.3f);
+        float maxRest = 0.0f;
+        for (size_t i = 0; i < zacht.size(); ++i)
+            maxRest = std::max (maxRest, std::abs (zacht[i].target() - vol[i].target()));
+        CHECK (maxRest > 0.05f && zacht[0].drift < 0.2f, "sterkte 30%%: half gecorrigeerd en vibrato blijft (rest %.2f)", maxRest);
+
+        // opnieuw toepassen stapelt niet
+        auto twee = vol;
+        pc::autoCorrectie (twee, ts.grondtoon, ts.mineur ? 2 : 1, 1.0f);
+        bool gelijk = true;
+        for (size_t i = 0; i < twee.size(); ++i) if (twee[i].shift != vol[i].shift) gelijk = false;
+        CHECK (gelijk, "twee keer Auto geeft hetzelfde (stapelt niet)");
+
+        // en het klinkt ook zo: render en meet noot 1 (was 57.3 -> 57)
+        std::vector<float> r; pc::bouwCorrectie (an, vol, r);
+        auto y = pc::render (st.data(), (int) st.size(), an, r);
+        auto b = pc::analyse (y.data(), (int) y.size(), SR, 256);
+        const int l = vol[0].endFrame - vol[0].startFrame;
+        float p = medianPitch (b, vol[0].startFrame + l / 4, vol[0].endFrame - l / 4);
+        CHECK (std::abs (p - 57.0f) < 0.15f, "noot 1 klinkt nu op A (%.2f)", p);
+    }
+
+    // vibrato apart bewerken, dempen en kwantiseren
+    {
+        auto st = maakStem ({ {-1, 0.2, 0}, {60.0, 1.2, 0.4}, {-1, 0.3, 0} });
+        auto an = pc::analyse (st.data(), (int) st.size(), SR, 256);
+        auto nn = pc::segmenteer (an);
+        if (nn.size() == 1)
+        {
+            auto breedte = [&] (float vib)
+            {
+                auto k = nn; k[0].vibrato = vib;
+                std::vector<float> r, tgt; pc::bouwCorrectie (an, k, r, nullptr, &tgt);
+                std::vector<float> v;
+                const int l = k[0].endFrame - k[0].startFrame;
+                for (int f = k[0].startFrame + l / 4; f < k[0].endFrame - l / 4; ++f) if (! std::isnan (tgt[(size_t) f])) v.push_back (tgt[(size_t) f]);
+                std::sort (v.begin(), v.end());
+                return v[v.size() * 95 / 100] - v[v.size() * 5 / 100];
+            };
+            const float b1 = breedte (1.0f), b0 = breedte (0.0f), b2 = breedte (2.0f);
+            std::printf ("   vibrato-breedte: 0%% %.2f, 100%% %.2f, 200%% %.2f halve tonen\n", b0, b1, b2);
+            CHECK (b0 < b1 * 0.35f && b2 > b1 * 1.6f, "vibrato apart: 0%% haalt weg, 200%% verdubbelt");
+
+            auto d = nn; d[0].gedempt = true;
+            std::vector<float> r, vol; pc::bouwCorrectie (an, d, r, nullptr, nullptr, &vol);
+            auto y = pc::render (st.data(), (int) st.size(), an, r, nullptr, nullptr, &vol);
+            const int mid = (d[0].startFrame + d[0].endFrame) / 2 * 256;
+            float piek = 0; for (int i = mid - 2000; i < mid + 2000; ++i) piek = std::max (piek, std::abs (y[(size_t) i]));
+            CHECK (piek < 1e-4f, "gedempte noot is stil (piek %.5f)", piek);
+
+            auto q = nn;
+            const double raster = 0.125 * SR / 256;   // 1/16 bij 120 bpm
+            q[0].outStart += 3.3; q[0].outEnd += 3.3;
+            pc::kwantiseer (q, { 0 }, raster, (int) an.frames.size());
+            const double rest = std::fmod (q[0].outStart, raster);
+            CHECK (rest < 1e-6 || raster - rest < 1e-6, "kwantiseren zet het begin op het raster");
+        }
+        else CHECK (false, "1 noot verwacht voor vibrato-test (%zu)", nn.size());
+    }
+
+    // ---- Octaafregressies ----------------------------------------------------
+    {
+        // 1. 440 Hz met F1 = 900: de tweede harmonische is hier 17 dB sterker dan de
+        //    grondtoon. Een klassieke YIN zet deze noot een octaaf te hoog neer.
+        auto s = maakToon ({ {69.0, 1.6, 0.0} }, 900, 2600, 3400);
+        auto a = pc::analyse (s.data(), (int) s.size(), SR, 256);
+        auto n = pc::segmenteer (a);
+        CHECK (n.size() == 1, "H2 op F1: 1 noot (%zu)", n.size());
+        if (! n.empty())
+            CHECK (std::abs (n[0].detected - 69.0f) < 0.3f,
+                   "H2 op F1: noot op A4, geen octaaffout (%.2f, moet 69.00)", n[0].detected);
+    }
+
+    {
+        // 1b. E6 (1318 Hz) met F1 op 2 x f0: viel met maxHz = 1100 buiten het bereik en
+        //     werd dan 81 (een octaaf te laag). Dit pint de verhoging naar 1400 Hz.
+        auto s = maakToon ({ {88.0, 1.2, 0.0} }, 2636, 4000, 6000);
+        auto a = pc::analyse (s.data(), (int) s.size(), SR, 256);
+        auto n = pc::segmenteer (a);
+        const float p = n.empty() ? -1.0f : n[0].detected;
+        CHECK (std::abs (p - 88.0f) < 0.3f, "E6 met F1 op 2 x f0: geen octaaffout (%.2f, moet 88.00)", p);
+    }
+
+    {
+        // 2. Glijder 220 -> 990 Hz met F1 = 800: geen enkel frame een octaaf ernaast.
+        auto s = maakToon ({ {57.0, 2.0, 0.0} }, 800, 2400, 3200, 83.0);
+        auto a = pc::analyse (s.data(), (int) s.size(), SR, 256);
+        const int nf = (int) a.frames.size();
+        int gemeten = 0, octaaf = 0; double som = 0;
+        for (int i = nf / 8; i < nf * 7 / 8; ++i)          // randen overslaan
+        {
+            if (! a.isVoiced (i)) continue;
+            const double waar = 57.0 + 26.0 * ((double) i * a.hop / s.size());
+            const double fout = a.midi (i) - waar;
+            ++gemeten; som += std::abs (fout);
+            if (std::abs (std::abs (fout) - 12.0) < 1.0) ++octaaf;
+        }
+        const double gemiddeld = gemeten ? som / gemeten : 1e9;
+        std::printf ("   glijder: %d frames, gemiddelde fout %.2f halve toon\n", gemeten, gemiddeld);
+        CHECK (gemeten > 50, "glijder: genoeg frames gemeten (%d)", gemeten);
+        CHECK (octaaf == 0, "glijder: geen octaaffouten (%d van %d)", octaaf, gemeten);
+        CHECK (gemiddeld < 0.3, "glijder: gemiddeld binnen 0,3 halve toon (%.2f)", gemiddeld);
+    }
+
+    {
+        // 3. Noot 35 cent te hoog met F1 = 900, Auto op 100%: de noot moet A4 worden en
+        //    de audio moet op A4 staan. Met de oude detector werd de NOOT 81.00 (een
+        //    octaaf te hoog). De audio kwam in beide gevallen rond A4 uit: de fout zit
+        //    dan ook in het doel, dus de ratio heft hem op. De noot-check hierboven
+        //    vangt de octaaffout, deze check bewaakt dat de take zelf op A4 landt.
+        auto s = maakToon ({ {69.35, 1.6, 0.0} }, 900, 2600, 3400);
+        auto a = pc::analyse (s.data(), (int) s.size(), SR, 256);
+        auto n = pc::segmenteer (a);
+        CHECK (n.size() == 1, "35 cent te hoog: 1 noot (%zu)", n.size());
+        if (! n.empty())
+        {
+            pc::autoCorrectie (n, 0, 0, 1.0f);
+            CHECK (std::abs (n[0].target() - 69.0f) < 0.3f, "35 cent te hoog: doel wordt 69 (%.2f)", n[0].target());
+            std::vector<float> r;
+            pc::bouwCorrectie (a, n, r);
+            auto y = pc::render (s.data(), (int) s.size(), a, r);
+            const float hz = meetPeriode (y, (int) (0.6 * SR), 8192);
+            const float midi = hz > 0 ? pc::hzNaarMidi (hz) : -1.0f;
+            CHECK (std::abs (midi - 69.0f) < 0.3f,
+                   "35 cent te hoog: audio staat op A4, niet een octaaf hoger (%.2f)", midi);
+
+            // De take zelf: de noot naar 71 slepen (2 halve tonen omhoog) moet de audio
+            // ook naar 71 brengen. Met een octaaffout in de analyse werd dit 59,4 -- dat
+            // is de transponeerfout die de gebruiker merkte.
+            n[0].shift = 71.0f - n[0].detected;
+            pc::bouwCorrectie (a, n, r);
+            auto y2 = pc::render (s.data(), (int) s.size(), a, r);
+            const float hz2 = meetPeriode (y2, (int) (0.6 * SR), 8192);
+            const float midi2 = hz2 > 0 ? pc::hzNaarMidi (hz2) : -1.0f;
+            CHECK (std::abs (midi2 - 71.0f) < 0.3f,
+                   "35 cent te hoog: noot naar 71 slepen geeft audio op 71 (%.2f)", midi2);
+        }
+    }
+
+    {
+        // 4. maxHz = 1400 mag bij lage mannenstemmen geen nieuwe octaaffout geven.
+        //    Voor elke toon twee klankkleuren: gewoon, en F1 pal op 2 x f0 (de octaafval).
+        int laagFout = 0, laagTotaal = 0;
+        for (double m : { 40.0, 42.0, 43.0, 45.0, 47.0, 48.0, 50.0, 52.0, 53.0 })
+        {
+            const double f0 = pc::midiNaarHz ((float) m);
+            for (double ff1 : { 500.0, 2.0 * f0 })
+            {
+                auto s = maakToon ({ {m, 1.2, 0.03} }, ff1, 1500, 2500);
+                auto a = pc::analyse (s.data(), (int) s.size(), SR, 256);
+                auto n = pc::segmenteer (a);
+                const float p = n.empty() ? -1.0f : n[0].detected;
+                ++laagTotaal;
+                if (std::abs (p - (float) m) >= 0.4f) ++laagFout;
+                CHECK (std::abs (p - (float) m) < 0.4f,
+                       "lage mannenstem %.0f Hz (F1 %.0f): geen octaaffout (%.2f)",
+                       f0, ff1, p);
+            }
+        }
+        CHECK (laagFout == 0, "lage mannenstemmen: %d van %d fout", laagFout, laagTotaal);
+    }
+
     // live meting
     {
         auto s = maakStem ({ {64.0, 0.2, 0} });
@@ -305,9 +604,12 @@ int main()
         auto nl = pc::segmenteer (al);
         for (auto& n : nl) n.shift = 1.0f;
         std::vector<float> r; pc::bouwCorrectie (al, nl, r);
+        const auto t2 = std::chrono::steady_clock::now();
         auto yl = pc::render (lang.data(), (int) lang.size(), al, r);
-        double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count();
-        std::printf ("3 min vocal: analyse+noten+render in %.2f s (%zu noten)\n", s, nl.size());
+        const auto t3 = std::chrono::steady_clock::now();
+        double s = std::chrono::duration<double> (t3 - t).count();
+        std::printf ("3 min vocal: analyse+noten+render in %.2f s (%zu noten), waarvan render (alles verschoven) %.2f s\n", s, nl.size(),
+                     std::chrono::duration<double> (t3 - t2).count());
     }
 
     std::printf ("\n%s (%d fouten)\n", fails ? "MISLUKT" : "ALLES OK", fails);

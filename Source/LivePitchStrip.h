@@ -8,7 +8,7 @@ class LivePitchStrip : public juce::Component,
                        private juce::Timer
 {
 public:
-    explicit LivePitchStrip (ToonvormProcessor& p) : proc (p)
+    explicit LivePitchStrip (OGVPitchProcessor& p) : proc (p)
     {
         geschiedenis.assign (240, std::numeric_limits<float>::quiet_NaN());   // ~8 s bij 30 fps
         audio.resize (4096);
@@ -102,7 +102,7 @@ private:
         repaint();
     }
 
-    ToonvormProcessor& proc;
+    OGVPitchProcessor& proc;
     std::vector<float> geschiedenis, audio;
     float centrum = std::numeric_limits<float>::quiet_NaN();
 };
