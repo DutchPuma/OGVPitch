@@ -218,7 +218,8 @@ de snelste weg.
 - Elke keer slepen maakt een **nieuw** bestand in **Muziek → OGV Pitch**, zodat FL het altijd
   terugvindt. Zelf kiezen waar je het opslaat: rechtermuisklik in het notenscherm →
   **Exporteer als audio**.
-- **MIDI** werkt hetzelfde, maar dan met de melodie als noten.
+- **MIDI** gaat hetzelfde, maar dan met de melodie als noten. Die export gaat altijd over de
+  hele opname, ook als er een lus staat.
 
 ### Spatiebalk
 
@@ -242,10 +243,11 @@ notenscherm en kies **Uitleg weer tonen**.
 ### Venster vrij schalen
 
 Sleep aan de **hoek rechtsonder** (of aan de rand van het FL-venster) om OGV Pitch zo groot of
-klein te maken als je wilt, tot 560 × 440. De knoppen blijven op hun plek staan. Is het venster
-smaller dan de balken (ongeveer 1300 breed), dan verschijnt er onder de balken een
-schuifbalkje en schuif je ze opzij (of veeg je met twee vingers). Is hij laag, dan wordt de live-strook kleiner of verdwijnt
-hij. Het formaat wordt per project onthouden.
+klein te maken als je wilt, vanaf **660 × 440**. De knoppen blijven op hun vaste plek staan:
+is het venster smaller dan de vier balken samen (ongeveer 1500 px), dan schaalt de bovenbalk in
+zijn geheel mee naar beneden, zodat er niets wegvalt. Op het minimumformaat zijn de knoppen
+daardoor wel klein. Is hij laag, dan wordt de live-strook kleiner of verdwijnt hij. Het formaat
+wordt per project onthouden.
 
 ### Overige bediening
 
@@ -273,7 +275,7 @@ Werkt op de geselecteerde noten, of op alles als niets geselecteerd is.
 | **Ongedaan maken / Opnieuw** | Zelfde als Cmd+Z / Cmd+Shift+Z |
 | **Bewerking kopiëren / plakken** | Neemt de instellingen van een noot over (rechttrekken, vibrato, formant, overgang, gedempt, en of hij op toon stond) en zet ze op andere noten |
 | **Dempen** | De noot klinkt niet meer, maar blijft grijs doorgestreept staan. Nog een keer = weer terug |
-| **Tijd kwantiseren** | Zet het begin van de noten op het raster van **Snap** (staat Snap uit, dan op 1/16). De lengte blijft hetzelfde |
+| **Tijd kwantiseren** | Zet het begin van de noten op het raster van **Snap** (staat Snap uit, dan op 1/16). Is de noot lang genoeg, dan komt ook het eind op het raster; anders blijft de lengte zoals hij was |
 | **Op toon trekken** | Zelfde als de knop Op toon |
 | **Wiebelen (toon)** | Niet / half / helemaal rechttrekken |
 | **Vibrato** | 0 %, 50 %, 100 %, 150 % of 200 % |

@@ -535,7 +535,9 @@ void OGVPitchEditor::resized()
     // Alles meeschalen met de breedte van het venster: smaller venster = kleinere knoppen
     // (tekst, icoontjes en ruimtes schalen mee), breder venster = iets grotere knoppen.
     const int inhoud = std::max ({ eind1, eind2, eind3, eind4 }) + 10;
-    const float schaalBalk = juce::jlimit (0.5f, 1.25f, (float) getWidth() / (float) inhoud);
+    // Geen ondergrens van 0,5: bij het minimumformaat (660 px) viel de rechterkant van de
+    // balk dan buiten beeld. Zo past de hele balk altijd, ook al worden de knoppen daar klein.
+    const float schaalBalk = juce::jmin (1.25f, juce::jmax (0.3f, (float) getWidth() / (float) inhoud));
     const int balkW = juce::roundToInt (std::ceil ((float) getWidth() / schaalBalk));
     balken.setTransform ({});
     balken.setBounds (0, 0, balkW, rij4Onder);
