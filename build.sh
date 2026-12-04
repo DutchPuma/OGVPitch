@@ -3,7 +3,7 @@
 #
 # Gebruik:
 #   ./build.sh                  snel: alleen voor deze Mac, zonder LTO (om te testen)
-#   ./build.sh --release        voor iedereen: Apple Silicon + Intel, met LTO (voor de installer, duurt lang)
+#   ./build.sh --release        voor uitdelen: Apple Silicon + Intel, met LTO (duurt lang)
 #   ./build.sh /pad/naar/JUCE   andere JUCE-map (kan samen met --release)
 #   ./build.sh --zonder-fl      FL Studio met rust laten (niet afsluiten en opnieuw openen)
 #
@@ -146,6 +146,16 @@ rm -rf "$HOME/Library/Audio/Plug-Ins/VST3/Toonvorm.vst3" "$HOME/Library/Audio/Pl
 echo "==> Bouwen"
 cmake --build "$BUILD_DIR" --config Release -j "$(sysctl -n hw.ncpu)"
 
+# De losse app krijgt van JUCE alleen een linker-handtekening (flags=adhoc,linker-signed),
+# zonder _CodeSignature. macOS keurt zo'n bundel af met "code has no resources but signature
+# indicates they must be present", ook bij Rechtermuisknop > Open. Daarom ondertekenen we de
+# bundel hier ad-hoc; notariseren doet dit project niet (de eerste start blijft dus een
+# waarschuwing geven).
+APP="$BUILD_DIR/OGVPitch_artefacts/Release/Standalone/OGV Pitch.app"
+if [ -d "$APP" ]; then
+  codesign --force --deep --sign - "$APP"
+fi
+
 echo ""
 echo "Klaar! De plugin staat nu hier:"
 echo "  VST3: ~/Library/Audio/Plug-Ins/VST3/OGV Pitch.vst3"
@@ -153,10 +163,10 @@ echo "  AU:   ~/Library/Audio/Plug-Ins/Components/OGV Pitch.component"
 echo "  App:  $BUILD_DIR/OGVPitch_artefacts/Release/Standalone/OGV Pitch.app"
 
 # De app ook in Programma's zetten (handig voor FL Studio > Tools > External tools)
-if [ -d "$BUILD_DIR/OGVPitch_artefacts/Release/Standalone/OGV Pitch.app" ]; then
+if [ -d "$APP" ]; then
   mkdir -p "$HOME/Applications"
   rm -rf "$HOME/Applications/OGV Pitch.app"
-  cp -R "$BUILD_DIR/OGVPitch_artefacts/Release/Standalone/OGV Pitch.app" "$HOME/Applications/"
+  cp -R "$APP" "$HOME/Applications/"
   echo "  En:   ~/Applications/OGV Pitch.app"
 fi
 echo ""
