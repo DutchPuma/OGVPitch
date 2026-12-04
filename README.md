@@ -244,7 +244,7 @@ notenscherm en kies **Uitleg weer tonen**.
 
 Sleep aan de **hoek rechtsonder** (of aan de rand van het FL-venster) om OGV Pitch zo groot of
 klein te maken als je wilt, vanaf **660 × 440**. De knoppen blijven op hun vaste plek staan:
-is het venster smaller dan de vier balken samen (ongeveer 1500 px), dan schaalt de bovenbalk in
+is het venster smaller dan de vier balken samen (ongeveer 1300 px), dan schaalt de bovenbalk in
 zijn geheel mee naar beneden, zodat er niets wegvalt. Op het minimumformaat zijn de knoppen
 daardoor wel klein. Is hij laag, dan wordt de live-strook kleiner of verdwijnt hij. Het formaat
 wordt per project onthouden.
